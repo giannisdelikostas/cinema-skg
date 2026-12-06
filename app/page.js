@@ -8,5 +8,7 @@ export const revalidate = 3600;
 
 export default async function Page() {
   const [schedule, hotMovies] = await Promise.all([getSchedule(), getHotMovies()]);
-  return <CinemaApp {...schedule} hotMovies={hotMovies} />;
+  // Το "sources" (ποια πηγή είχε ποιες μέρες) χρειάζεται μόνο στο /api/movies, όχι στη σελίδα.
+  const { sources, ...forPage } = schedule;
+  return <CinemaApp {...forPage} hotMovies={hotMovies} />;
 }
