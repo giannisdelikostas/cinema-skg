@@ -14,9 +14,12 @@ export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const title = searchParams.get('title');
   const id = searchParams.get('id');
+  // Προαιρετικά: πρωτότυπος τίτλος και σκηνοθέτης, για ακριβέστερη αντιστοίχιση.
+  const originalTitle = searchParams.get('original') || undefined;
+  const director = searchParams.get('director') || undefined;
 
   try {
-    const movieId = id || (title ? (await findMovie(title))?.id : null);
+    const movieId = id || (title ? (await findMovie(title, { originalTitle, director }))?.id : null);
     if (!movieId) {
       return NextResponse.json({ error: 'Movie not found' }, { status: 404 });
     }
