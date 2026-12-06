@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import ComingSoon from './ComingSoon';
+import WeekSlider from './WeekSlider';
 import { CINEMAS } from '@/lib/cinemas';
 import { athensNowKey, isoToFullDayLabel, isoToShortDate, timeSortKey, todayInAthens } from '@/lib/dates';
 
@@ -14,8 +15,9 @@ const ALL = 'ALL';
 
 const logoFor = (cinemaId) => CINEMAS.find((c) => c.id === cinemaId)?.logo || '';
 const nameFor = (cinemaId) => CINEMAS.find((c) => c.id === cinemaId)?.name || '';
-// "Ολύμπιον" (αίθουσα) και "ΟΛΥΜΠΙΟΝ" (κινηματογράφος) είναι το ίδιο: δεν το γράφουμε δύο φορές.
-const sameName = (a, b) => String(a).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') === String(b).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+// Η ίδια ταινία σε πολλούς κινηματογράφους: ελληνικός τίτλος χωρίς παρένθεση, τόνους και σημεία.
+const filmKey = (title) =>
+  String(title).replace(/\([^)]*\)/g, ' ').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-ZΑ-Ω0-9]+/g, ' ').trim();
 
 // Οι ταινίες ενός κινηματογράφου (ή όλων) για μια μέρα, ταξινομημένες κατά την πρώτη προβολή.
 const moviesFor = (movies, tab, day) =>
@@ -184,6 +186,12 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
   const openComingSoonModal = (list, index) => openModal('soon', list, index);
 
   const current = modal ? modal.list[modal.index] : null;
+  // Στο παράθυρο ταινίας: οι ώρες της μέρας που βλέπουμε. Αν η ταινία δεν παίζεται εκείνη τη μέρα
+  // (π.χ. ανοίχτηκε από τις "Ταινίες της εβδομάδας"), οι ώρες της επόμενης μέρας που παίζεται.
+  const modalDay =
+    current?.showtimes && !current.showtimes[selectedDay]
+      ? Object.keys(current.showtimes).filter((d) => d >= today).sort()[0] ?? null
+      : selectedDay;
 
   // ---------- Κατάσταση στη διεύθυνση (για κοινοποίηση) ----------
   // 1) Μέρα και κινηματογράφος έρχονται από τη διεύθυνση παραπάνω (fromUrl).
@@ -250,23 +258,31 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filteredMovies, selectedDay, isToday, nowKey]);
 
-  // Η επόμενη προβολή της μέρας (για τη μεγάλη κάρτα στην κορυφή, σε υπολογιστή).
-  const nextUp = useMemo(() => {
-    const all = filteredMovies
-      .flatMap((movie) => movie.showtimes[selectedDay].map((slot) => ({ movie, slot })))
-      .filter((e) => !startedSlot(e.slot.time))
-      .sort((a, b) => timeSortKey(a.slot.time) - timeSortKey(b.slot.time));
-    return all[0] ?? null;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filteredMovies, selectedDay, isToday, nowKey]);
-  const minutesToNext = nextUp && isToday && nowKey ? timeSortKey(nextUp.slot.time) - nowKey : null;
-  const nextLabel = !nextUp
-    ? ''
-    : minutesToNext !== null && minutesToNext <= 120
-      ? `Ξεκινάει σε ${minutesToNext}′`
-      : isToday
-        ? 'Επόμενη προβολή'
-        : 'Πρώτη προβολή της μέρας';
+  // "Ταινίες της εβδομάδας" (υπολογιστής): κινηματογραφική εβδομάδα Πέμπτη–Τετάρτη, από σήμερα
+  // μέχρι την Τετάρτη. Την Πέμπτη αλλάζει το πρόγραμμα, οπότε ξεκινά νέα εβδομάδα.
+  const weekEnd = useMemo(() => {
+    const [y, m, d] = today.split('-').map(Number);
+    const date = new Date(Date.UTC(y, m - 1, d));
+    const toWednesday = (3 - date.getUTCDay() + 7) % 7; // Τετάρτη = 3
+    return new Date(Date.UTC(y, m - 1, d + toWednesday)).toISOString().slice(0, 10);
+  }, [today]);
+  const weekMovies = useMemo(() => {
+    const inWeek = (m) => Object.keys(m.showtimes).filter((d) => d >= today && d <= weekEnd);
+    const byFilm = new Map();
+    for (const m of movies) {
+      if (!isAll && m.cinemaId !== activeTab) continue;
+      const days = inWeek(m);
+      if (!days.length) continue;
+      const shows = days.reduce((n, d) => n + m.showtimes[d].length, 0);
+      const key = m.tmdbId ? `id:${m.tmdbId}` : `t:${filmKey(m.title)}`;
+      const seen = byFilm.get(key);
+      if (seen) seen.shows += shows;
+      else byFilm.set(key, { movie: m, shows });
+    }
+    // Πρώτα όσες έχουν τις περισσότερες προβολές μέσα στην εβδομάδα.
+    return [...byFilm.values()].sort((a, b) => b.shows - a.shows || a.movie.title.localeCompare(b.movie.title, 'el')).map((e) => e.movie);
+  }, [movies, isAll, activeTab, today, weekEnd]);
+  const weekRange = today === weekEnd ? isoToFullDayLabel(today) : `${isoToFullDayLabel(today)} – ${isoToFullDayLabel(weekEnd)}`;
 
   const cinemasCount = new Set(filteredMovies.map((m) => m.cinemaId)).size;
   const dayWord = isToday ? 'Σήμερα' : isoToFullDayLabel(selectedDay);
@@ -289,33 +305,10 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
       </header>
 
       <main className="max-w-7xl mx-auto px-5 md:px-10 pt-5 md:pt-8 flex flex-col gap-6 md:gap-9">
-        {nextUp && (
-          <section aria-label="Επόμενη προβολή" className="hidden md:flex gap-8 p-7 rounded-[28px] bg-[#151922] border border-[#2A2F3A]">
-            <button type="button" onClick={() => openFromGrid(nextUp.movie)} aria-label={`Πληροφορίες για ${nextUp.movie.title}`}
-              className="w-[200px] aspect-[2/3] flex-shrink-0 rounded-[18px] overflow-hidden bg-[#1E222C] cursor-pointer">
-              {(nextUp.movie.poster || nextUp.movie.image) && <img src={nextUp.movie.poster || nextUp.movie.image} alt="" className="w-full h-full object-cover" />}
-            </button>
-            <div className="flex flex-col justify-center gap-4 min-w-0">
-              <p className="text-xs font-extrabold tracking-[0.2em] uppercase text-[#FACC15]">
-                {nextLabel} · {nameFor(nextUp.movie.cinemaId)}{nextUp.slot.hall && !sameName(nextUp.slot.hall, nameFor(nextUp.movie.cinemaId)) ? ` · ${nextUp.slot.hall}` : ''}
-              </p>
-              <h2 className="text-5xl font-extrabold leading-none tracking-tight">{nextUp.movie.title}</h2>
-              <div className="flex flex-wrap gap-2.5">
-                {nextUp.movie.ticketsUrl && (
-                  <a href={nextUp.movie.ticketsUrl} target="_blank" rel="noopener noreferrer"
-                    className="min-h-12 flex items-center px-6 rounded-2xl bg-[#FACC15] text-[#0B0D12] font-extrabold hover:bg-[#FDE047]">Εισιτήρια {nextUp.slot.time}</a>
-                )}
-                {nextUp.movie.showtimes[selectedDay].filter((s) => s.time !== nextUp.slot.time && !startedSlot(s.time)).map((s, i) => (
-                  <span key={`${s.time}-${i}`} className="min-h-12 flex items-center px-5 rounded-2xl border border-[#2A2F3A] font-semibold">{s.time}</span>
-                ))}
-                <a href={nextUp.movie.youtubeUrl} target="_blank" rel="noopener noreferrer"
-                  className="min-h-12 flex items-center px-6 rounded-2xl border border-[#2A2F3A] font-semibold hover:border-[#FACC15]">Trailer</a>
-                <button type="button" onClick={() => openFromGrid(nextUp.movie)}
-                  className="min-h-12 flex items-center px-6 rounded-2xl border border-[#2A2F3A] font-semibold hover:border-[#FACC15] cursor-pointer">Πληροφορίες</button>
-              </div>
-            </div>
-          </section>
-        )}
+        <WeekSlider key={activeTab} movies={weekMovies}
+          heading={isAll ? 'Ταινίες της εβδομάδας' : `Ταινίες της εβδομάδας · ${nameFor(activeTab)}`}
+          subheading={weekRange}
+          onOpen={(index) => openModal('now', weekMovies, index)} />
 
         <section id="programma" aria-label="Κινηματογράφοι" className="scroll-mt-24 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="flex md:hidden gap-3.5 overflow-x-auto no-scrollbar -mx-5 px-5">
@@ -414,9 +407,12 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
                   <>
                     <img src={logoFor(current.cinemaId)} alt="" className="w-12 h-12 rounded-full border border-[#2A2F3A] object-cover mb-3" />
                     <p className="text-[#FACC15] font-extrabold tracking-[0.18em] text-xs uppercase mb-2">{nameFor(current.cinemaId)}</p>
+                    {modalDay && modalDay !== selectedDay && (
+                      <p className="text-sm font-semibold text-[#CBD5E1] mb-2">Επόμενη προβολή: {isoToFullDayLabel(modalDay)}</p>
+                    )}
                     <div className="flex flex-wrap justify-center gap-2">
-                      {(current.showtimes[selectedDay] || []).map((s, i) => (
-                        <span key={`${s.time}-${i}`} className={`px-3 py-1.5 rounded-full text-sm font-extrabold tabular-nums ${startedSlot(s.time) ? 'bg-white/10 text-white/50 line-through' : 'bg-[#FACC15] text-[#0B0D12]'}`}>
+                      {(current.showtimes[modalDay] || []).map((s, i) => (
+                        <span key={`${s.time}-${i}`} className={`px-3 py-1.5 rounded-full text-sm font-extrabold tabular-nums ${modalDay === selectedDay && startedSlot(s.time) ? 'bg-white/10 text-white/50 line-through' : 'bg-[#FACC15] text-[#0B0D12]'}`}>
                           {s.time}{showHalls && s.hall ? ` · ${s.hall.replace('Αίθουσα', 'Αίθ.')}` : ''}
                         </span>
                       ))}
