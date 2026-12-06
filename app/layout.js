@@ -1,5 +1,6 @@
 import { Inter } from "next/font/google";
 import "./globals.css";
+import RegisterServiceWorker from "./components/RegisterServiceWorker";
 
 // Μία γραμματοσειρά, φορτωμένη από το Next (χωρίς @import), με ελληνικούς χαρακτήρες.
 const inter = Inter({
@@ -10,12 +11,27 @@ const inter = Inter({
 export const metadata = {
   title: "Cinema SKG | Οδηγός Ταινιών",
   description: "Δείτε το πρόγραμμα των κινηματογράφων της Θεσσαλονίκης σε πραγματικό χρόνο.",
+  applicationName: "Cinema SKG",
+  // iPhone: "Προσθήκη στην οθόνη Αφετηρίας" ανοίγει σαν εφαρμογή, με σκούρα μπάρα.
+  appleWebApp: {
+    capable: true,
+    title: "Cinema SKG",
+    statusBarStyle: "black-translucent",
+  },
+};
+
+export const viewport = {
+  themeColor: "#050505",
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }) {
   return (
     <html lang="el" className={`${inter.className} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        <RegisterServiceWorker />
+      </body>
     </html>
   );
 }
