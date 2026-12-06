@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import ComingSoon from './ComingSoon';
 import { CINEMAS } from '@/lib/cinemas';
-import { athensNowKey, isoToDayLabel, isoToShortDate, timeSortKey, todayInAthens } from '@/lib/dates';
+import { athensNowKey, isoToFullDayLabel, isoToShortDate, timeSortKey, todayInAthens } from '@/lib/dates';
 
 const subscribeNoop = () => () => {};
 // Ενημέρωση της "τρέχουσας ώρας" κάθε 30", για να γκριζάρουν οι προβολές που ξεκίνησαν.
@@ -269,7 +269,7 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
         : 'Πρώτη προβολή της μέρας';
 
   const cinemasCount = new Set(filteredMovies.map((m) => m.cinemaId)).size;
-  const dayWord = isToday ? 'Σήμερα' : isoToDayLabel(selectedDay);
+  const dayWord = isToday ? 'Σήμερα' : isoToFullDayLabel(selectedDay);
   const openFromGrid = (movie) => openModal('now', gridMovies, Math.max(0, gridMovies.findIndex((m) => m.id === movie.id)));
 
   return (
@@ -354,7 +354,7 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
             {nextDayForTab && (
               <button type="button" onClick={() => setPickedDay(nextDayForTab)}
                 className="min-h-12 px-6 rounded-2xl bg-[#FACC15] text-[#0B0D12] font-extrabold hover:bg-[#FDE047] cursor-pointer">
-                Επόμενες προβολές: {isoToDayLabel(nextDayForTab)} →
+                Επόμενες προβολές: {isoToFullDayLabel(nextDayForTab)} →
               </button>
             )}
           </div>
@@ -482,20 +482,66 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
   );
 }
 
-// Επιλογή μέρας: ένα κουμπί που ανοίγει τη λίστα των ημερών (στο κινητό, η λίστα του συστήματος).
+// Επιλογή μέρας: κουμπί που ανοίγει λίστα με τις μέρες (στα χρώματα του site, με ολόκληρο το όνομα της μέρας).
 function DayPicker({ days, today, selectedDay, onSelect }) {
-  const label = (d) => (d === today ? `Σήμερα, ${isoToDayLabel(d)}` : isoToDayLabel(d));
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  const tomorrow = (() => {
+    const [y, m, d] = today.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+  })();
+  const label = (d) =>
+    d === today ? `Σήμερα, ${isoToFullDayLabel(d)}` : d === tomorrow ? `Αύριο, ${isoToFullDayLabel(d)}` : isoToFullDayLabel(d);
+
+  // Κλείνει με κλικ έξω από τη λίστα ή με Escape.
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e) => {
+      if (box.current && !box.current.contains(e.target)) setOpen(false);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
   return (
-    <label className="relative flex items-center min-h-11 pl-4 pr-10 rounded-full border border-[#2A2F3A] bg-[#151922] text-sm font-semibold cursor-pointer hover:border-[#FACC15]">
-      <span className="sr-only">Μέρα</span>
-      <span aria-hidden="true" className="whitespace-nowrap">{label(selectedDay)}</span>
-      <svg aria-hidden="true" className="absolute right-3.5" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 9l6 6 6-6" /></svg>
-      <select value={selectedDay} onChange={(e) => onSelect(e.target.value)} className="absolute inset-0 opacity-0 cursor-pointer">
-        {days.map((d) => (
-          <option key={d} value={d}>{label(d)}</option>
-        ))}
-      </select>
-    </label>
+    <div ref={box} className="relative">
+      <button type="button" aria-haspopup="listbox" aria-expanded={open} aria-label={`Μέρα: ${label(selectedDay)}`} onClick={() => setOpen((o) => !o)}
+        className={`flex items-center gap-2 min-h-11 pl-4 pr-3.5 rounded-full border bg-[#151922] text-sm font-semibold cursor-pointer transition-colors ${open ? 'border-[#FACC15]' : 'border-[#2A2F3A] hover:border-[#FACC15]'}`}>
+        <span className="whitespace-nowrap">{label(selectedDay)}</span>
+        <svg aria-hidden="true" className={`transition-transform ${open ? 'rotate-180' : ''}`} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 9l6 6 6-6" /></svg>
+      </button>
+      {open && (
+        <ul role="listbox" aria-label="Μέρες"
+          className="absolute right-0 top-full mt-2 z-50 min-w-full w-max max-h-[70vh] overflow-y-auto p-1.5 rounded-2xl bg-[#151922] border border-[#2A2F3A] shadow-2xl shadow-black/60">
+          {days.map((d) => {
+            const active = d === selectedDay;
+            return (
+              <li key={d} role="option" aria-selected={active}>
+                <button type="button" onClick={() => { onSelect(d); setOpen(false); }}
+                  className={`w-full min-h-11 flex items-center justify-between gap-6 px-4 rounded-xl text-left text-sm cursor-pointer transition-colors ${
+                    active ? 'bg-[#FACC15] text-[#0B0D12] font-extrabold' : 'text-[#E2E8F0] font-semibold hover:bg-[#1E222C]'
+                  }`}>
+                  {label(d)}
+                  {active && (
+                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L20 7" /></svg>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }
 
