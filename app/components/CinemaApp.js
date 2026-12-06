@@ -23,6 +23,36 @@ const nameFor = (cinemaId) => CINEMAS.find((c) => c.id === cinemaId)?.name || ''
 // Οι ώρες μιας ταινίας για μια μέρα, π.χ. "18:00 · 21:15"
 const timesText = (slots) => (slots || []).map((s) => s.time).join(' · ');
 
+// Οι ταινίες ενός κινηματογράφου (ή όλων) για μια μέρα, ταξινομημένες κατά την πρώτη προβολή.
+const moviesFor = (movies, tab, day) =>
+  movies
+    .filter((m) => (tab === ALL || m.cinemaId === tab) && m.showtimes[day])
+    .sort(
+      (a, b) =>
+        timeSortKey(a.showtimes[day][0].time) - timeSortKey(b.showtimes[day][0].time) ||
+        a.title.localeCompare(b.title, 'el')
+    );
+
+// ---------- Σύνδεσμοι για κοινοποίηση ----------
+// Η διεύθυνση της σελίδας κρατάει τι βλέπει ο χρήστης, π.χ.
+//   /?day=2026-12-07&cinema=bakoura&movie=bakoura-rose
+//   /?soon=avengers-doomsday
+// ώστε όποιος ανοίξει το link να δει την ίδια μέρα, τον ίδιο κινηματογράφο και την ίδια ταινία.
+const slug = (text) =>
+  String(text)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '');
+const movieKey = (m) => `${m.cinemaId.toLowerCase()}-${slug(m.title)}`;
+const soonKey = (m) => slug(m.title);
+const URL_PARAMS = ['day', 'cinema', 'movie', 'soon'];
+// Η διεύθυνση όπως ήταν όταν άνοιξε η σελίδα (μετά την αλλάζουμε εμείς).
+let initialSearch = null;
+const readInitialSearch = () => (initialSearch ??= window.location.search);
+const noSearchOnServer = () => '';
+
 export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
   // Η σελίδα μπορεί να έχει φτιαχτεί πριν από λίγη ώρα (cache). Στον browser
   // ξαναϋπολογίζουμε το "σήμερα", ώστε μετά τα μεσάνυχτα να κρυφτεί η χθεσινή μέρα.
@@ -34,8 +64,23 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
     return upcoming.length ? upcoming : days;
   }, [days, today]);
 
+  // Τι ζητάει η διεύθυνση της σελίδας (link κοινοποίησης). Στον server και στο πρώτο render είναι κενό.
+  const search = useSyncExternalStore(subscribeNoop, readInitialSearch, noSearchOnServer);
+  const fromUrl = useMemo(() => {
+    const params = new URLSearchParams(search);
+    const cinemaParam = params.get('cinema')?.toLowerCase();
+    const tab = CINEMAS.find((c) => c.id.toLowerCase() === cinemaParam)?.id ?? null;
+    const movie = params.get('movie');
+    let day = visibleDays.includes(params.get('day')) ? params.get('day') : null;
+    // Αν η ταινία δεν παίζεται εκείνη τη μέρα (π.χ. παλιό link), πάμε στην επόμενη μέρα που παίζεται.
+    if (movie && !moviesFor(movies, tab ?? ALL, day ?? visibleDays[0]).some((m) => movieKey(m) === movie)) {
+      day = visibleDays.find((d) => moviesFor(movies, tab ?? ALL, d).some((m) => movieKey(m) === movie)) ?? day;
+    }
+    return { day, tab, movie, soon: params.get('soon') };
+  }, [search, movies, visibleDays]);
+
   const [pickedDay, setPickedDay] = useState(null);
-  const selectedDay = pickedDay && visibleDays.includes(pickedDay) ? pickedDay : visibleDays[0];
+  const selectedDay = pickedDay && visibleDays.includes(pickedDay) ? pickedDay : fromUrl.day ?? visibleDays[0];
 
   // Κρύβουμε τους κινηματογράφους που δεν έχουν καθόλου πρόγραμμα (π.χ. θερινά τον χειμώνα).
   const cinemasWithData = useMemo(
@@ -44,20 +89,10 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
   );
   // Το tab "ΟΛΑ" (όλοι οι κινηματογράφοι μαζί) είναι το προεπιλεγμένο.
   const [pickedTab, setPickedTab] = useState(null);
-  const activeTab = pickedTab ?? ALL;
+  const activeTab = pickedTab ?? fromUrl.tab ?? ALL;
   const isAll = activeTab === ALL;
 
-  const filteredMovies = useMemo(
-    () =>
-      movies
-        .filter((m) => (isAll || m.cinemaId === activeTab) && m.showtimes[selectedDay])
-        .sort(
-          (a, b) =>
-            timeSortKey(a.showtimes[selectedDay][0].time) - timeSortKey(b.showtimes[selectedDay][0].time) ||
-            a.title.localeCompare(b.title, 'el')
-        ),
-    [movies, activeTab, isAll, selectedDay]
-  );
+  const filteredMovies = useMemo(() => moviesFor(movies, activeTab, selectedDay), [movies, activeTab, selectedDay]);
 
   // Δείχνουμε την αίθουσα μόνο όταν ο κινηματογράφος έχει πάνω από μία.
   const showHalls = useMemo(() => {
@@ -111,8 +146,14 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
     setTmdbInfo(null);
     let info;
     try {
-      const query = item.tmdbId ? `id=${item.tmdbId}` : `title=${encodeURIComponent(item.title)}`;
-      const res = await fetch(`/api/tmdb?${query}`);
+      const params = new URLSearchParams();
+      if (item.tmdbId) params.set('id', item.tmdbId);
+      else {
+        params.set('title', item.title);
+        if (item.originalTitle) params.set('original', item.originalTitle);
+        if (item.director) params.set('director', item.director);
+      }
+      const res = await fetch(`/api/tmdb?${params}`);
       info = res.ok ? await res.json() : { error: true };
     } catch {
       info = { error: true };
@@ -168,6 +209,60 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
   const openComingSoonModal = (list, index) => openModal('soon', list, index);
 
   const current = modal ? modal.list[modal.index] : null;
+
+  // ---------- Κατάσταση στη διεύθυνση (για κοινοποίηση) ----------
+  // 1) Μέρα και κινηματογράφος έρχονται από τη διεύθυνση παραπάνω (fromUrl).
+  //    Εδώ ανοίγουμε, μία φορά, την ταινία του link (αν υπάρχει).
+  const urlReady = useRef(false);
+  useEffect(() => {
+    if (urlReady.current || search !== readInitialSearch()) return;
+    urlReady.current = true;
+    if (fromUrl.movie) {
+      const list = moviesFor(movies, fromUrl.tab ?? ALL, fromUrl.day ?? visibleDays[0]);
+      const index = list.findIndex((m) => movieKey(m) === fromUrl.movie);
+      // Άνοιγμα μία φορά, από εξωτερική πηγή (τη διεύθυνση) — δεν προκαλεί επαναλαμβανόμενα renders.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (index >= 0) openModal('now', list, index);
+    } else if (fromUrl.soon) {
+      const list = hotMovies.filter((m) => !m.date || m.date >= today);
+      const index = list.findIndex((m) => soonKey(m) === fromUrl.soon);
+      if (index >= 0) openModal('soon', list, index);
+    }
+  }, [search, fromUrl, movies, visibleDays, hotMovies, today, openModal]);
+
+  // 2) Σε κάθε αλλαγή: ενημερώνουμε τη διεύθυνση χωρίς νέα εγγραφή στο ιστορικό του browser.
+  useEffect(() => {
+    if (!urlReady.current) return;
+    const params = new URLSearchParams(window.location.search);
+    URL_PARAMS.forEach((key) => params.delete(key));
+    if (pickedDay !== null || fromUrl.day || (current && modal.kind === 'now')) params.set('day', selectedDay);
+    if (!isAll) params.set('cinema', activeTab.toLowerCase());
+    if (current) params.set(modal.kind === 'now' ? 'movie' : 'soon', modal.kind === 'now' ? movieKey(current) : soonKey(current));
+    const query = params.toString();
+    const next = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
+    if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+      window.history.replaceState(window.history.state, '', next);
+    }
+  }, [search, pickedDay, fromUrl.day, selectedDay, activeTab, isAll, current, modal]);
+
+  // Κουμπί κοινοποίησης στο παράθυρο ταινίας: στο κινητό ανοίγει το μενού κοινοποίησης,
+  // στον υπολογιστή αντιγράφει το link.
+  const [copied, setCopied] = useState(false);
+  const shareCurrent = async () => {
+    if (!current) return;
+    const url = window.location.href;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `${current.title} · Cinema SKG`, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // ο χρήστης ακύρωσε ή ο browser δεν επιτρέπει αντιγραφή: δεν κάνουμε τίποτα
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#050505] text-white p-4 md:p-10 relative overflow-x-hidden selection:bg-yellow-500 selection:text-black">
@@ -292,6 +387,17 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
           <div className="flex min-h-full items-center justify-center p-4 md:p-6 cursor-default">
             <div className="bg-[#0a0a0a] border border-white/10 rounded-[3rem] p-8 md:p-12 max-w-lg w-full relative shadow-2xl my-8 overflow-hidden" onClick={(e) => e.stopPropagation()}>
               <button aria-label="Κλείσιμο" onClick={closeModal} className="absolute top-6 right-6 bg-white/5 w-12 h-12 rounded-full flex items-center justify-center hover:bg-red-500 hover:text-black transition-all font-bold z-20 cursor-pointer text-xl">✕</button>
+              <button type="button" aria-label={copied ? 'Το link αντιγράφηκε' : 'Κοινοποίηση ταινίας'} title={copied ? 'Το link αντιγράφηκε' : 'Κοινοποίηση'} onClick={shareCurrent}
+                className={`absolute top-6 left-6 w-12 h-12 rounded-full flex items-center justify-center transition-all z-20 cursor-pointer ${copied ? 'bg-green-500 text-black' : 'bg-white/5 hover:bg-yellow-500 hover:text-black'}`}>
+                {copied ? (
+                  <span aria-hidden="true" className="font-bold text-xl">✓</span>
+                ) : (
+                  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
+                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" /><line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+                  </svg>
+                )}
+              </button>
 
               <div className="flex flex-col items-center mb-8 text-center uppercase">
                 {modal.kind === 'now' ? (
