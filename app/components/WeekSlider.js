@@ -1,10 +1,10 @@
 'use client';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
-// "Ταινίες της εβδομάδας" (υπολογιστής): slider που αλλάζει μόνο του, με αφίσα, τίτλο και
-// πληροφορίες από το TMDB. Σταματά όταν ο δείκτης ή το πληκτρολόγιο είναι πάνω του, και δεν
-// αλλάζει μόνο του αν ο χρήστης έχει ζητήσει λιγότερη κίνηση από το σύστημα.
-const SLIDE_MS = 7000;
+// "Ταινίες της εβδομάδας" (υπολογιστής): slider που αλλάζει μόνο του κάθε 5", με αφίσα, τίτλο και
+// πληροφορίες από το TMDB. Σταματά μόνο με το κουμπί παύσης, και δεν αλλάζει μόνο του αν ο
+// χρήστης έχει ζητήσει λιγότερη κίνηση από το σύστημα.
+const SLIDE_MS = 5000;
 
 const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
 const subscribeMotion = (cb) => {
@@ -26,7 +26,7 @@ export default function WeekSlider({ movies, heading, subheading, onOpen }) {
   const current = count ? movies[Math.min(index, count - 1)] : null;
   const go = (step) => setIndex((i) => (i + step + count) % count);
 
-  // Αλλάζει μόνο του κάθε 7".
+  // Αλλάζει μόνο του κάθε 5".
   useEffect(() => {
     if (paused || reducedMotion || count < 2) return;
     const id = setTimeout(() => setIndex((i) => (i + 1) % count), SLIDE_MS);
@@ -63,9 +63,7 @@ export default function WeekSlider({ movies, heading, subheading, onOpen }) {
 
   return (
     <section aria-roledescription="carousel" aria-label={heading}
-      className="hidden md:block relative rounded-[28px] bg-[#151922] border border-[#2A2F3A] overflow-hidden"
-      onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
+      className="hidden md:block relative rounded-[28px] bg-[#151922] border border-[#2A2F3A] overflow-hidden">
       <div key={current.id} className="animate-fade-in flex gap-8 p-7 min-h-[360px]" aria-roledescription="slide" aria-label={`${index + 1} από ${count}: ${current.title}`}>
         <button type="button" onClick={() => onOpen(index)} aria-label={`Πληροφορίες για ${current.title}`}
           className="w-[220px] aspect-[2/3] flex-shrink-0 self-start rounded-[18px] overflow-hidden bg-[#1E222C] cursor-pointer">
@@ -108,7 +106,7 @@ export default function WeekSlider({ movies, heading, subheading, onOpen }) {
       )}
 
       {count > 1 && !reducedMotion && (
-        <div aria-hidden="true" className="absolute left-0 right-0 bottom-0 h-1 bg-[#1E222C]">
+        <div aria-hidden="true" className="absolute left-0 right-0 bottom-0 h-0.5 bg-[#1E222C]">
           <div key={`${current.id}-${index}`} className="h-full bg-[#FACC15] animate-slide-progress"
             style={{ animationDuration: `${SLIDE_MS}ms`, animationPlayState: paused ? 'paused' : 'running' }} />
         </div>

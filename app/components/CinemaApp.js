@@ -274,7 +274,8 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
       const days = inWeek(m);
       if (!days.length) continue;
       const shows = days.reduce((n, d) => n + m.showtimes[d].length, 0);
-      const key = m.tmdbId ? `id:${m.tmdbId}` : `t:${filmKey(m.title)}`;
+      // Η ίδια ταινία σε πολλούς κινηματογράφους εμφανίζεται μία φορά (με βάση τον ελληνικό τίτλο).
+      const key = filmKey(m.title);
       const seen = byFilm.get(key);
       if (seen) seen.shows += shows;
       else byFilm.set(key, { movie: m, shows });
