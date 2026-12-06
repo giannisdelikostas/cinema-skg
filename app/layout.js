@@ -1,9 +1,9 @@
-import { Inter } from "next/font/google";
+import { Commissioner } from "next/font/google";
 import "./globals.css";
 import RegisterServiceWorker from "./components/RegisterServiceWorker";
 
 // Μία γραμματοσειρά, φορτωμένη από το Next (χωρίς @import), με ελληνικούς χαρακτήρες.
-const inter = Inter({
+const font = Commissioner({
   subsets: ["latin", "greek"],
   display: "swap",
 });
@@ -21,13 +21,13 @@ export const metadata = {
 };
 
 export const viewport = {
-  themeColor: "#050505",
+  themeColor: "#0B0D12",
   viewportFit: "cover",
 };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="el" className={`${inter.className} h-full antialiased`}>
+    <html lang="el" className={`${font.className} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
         {children}
         <RegisterServiceWorker />

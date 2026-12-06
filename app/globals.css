@@ -5,9 +5,9 @@ html {
 }
 
 body {
-  background: #050505;
+  background: #0B0D12;
   color: #ededed;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
 }
 
 .no-scrollbar::-webkit-scrollbar {
