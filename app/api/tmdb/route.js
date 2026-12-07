@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { ONE_DAY, findMovie, posterUrl, tmdb, tmdbConfigured } from '@/lib/tmdb';
+import { ONE_DAY, findMovie, posterPathFor, posterUrl, tmdb, tmdbConfigured } from '@/lib/tmdb';
 
 // Το κλειδί ΔΕΝ μπαίνει στον κώδικα: Environment Variable TMDB_API_KEY στη Vercel και .env.local τοπικά.
 // Η αναζήτηση και οι χειροκίνητες διορθώσεις (lib/tmdbOverrides.js) είναι στο lib/tmdb.js.
@@ -44,9 +44,9 @@ export async function GET(request) {
         runtime: details.runtime || '-',
         genres: details.genres?.map((g) => g.name).join(', ') || '-',
         cast: details.credits?.cast?.slice(0, 4).map((c) => c.name).join(', ') || '-',
-        poster: posterUrl(details.poster_path, 'w500'),
+        poster: posterUrl(posterPathFor(details.id, details.poster_path), 'w500'),
         // Μεγαλύτερη έκδοση για το παράθυρο πληροφοριών (καθαρή και σε οθόνες κινητών υψηλής ανάλυσης).
-        posterHd: posterUrl(details.poster_path, 'w780'),
+        posterHd: posterUrl(posterPathFor(details.id, details.poster_path), 'w780'),
       },
       // Η Vercel κρατάει την απάντηση για 1 μέρα, οπότε κάθε ταινία ζητιέται από το TMDB σπάνια.
       { headers: { 'Cache-Control': `public, s-maxage=${ONE_DAY}, stale-while-revalidate=${ONE_DAY}` } }
