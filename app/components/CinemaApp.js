@@ -436,7 +436,7 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
           <div className="flex min-h-full items-center justify-center p-4 md:p-6 cursor-default">
             {/* Κινητό/tablet: όλα το ένα κάτω από το άλλο. Υπολογιστής (lg): δύο στήλες, κινηματογράφος & ώρες πάνω από την αφίσα | στοιχεία,
                 χωρίς κάθετο scroll (μόνο η τρίτη στήλη κυλάει αν η περίληψη είναι πολύ μεγάλη). */}
-            <div className="bg-[#151922] border border-[#2A2F3A] rounded-[28px] p-6 md:p-10 max-w-lg w-full relative my-8 lg:my-0 lg:max-w-[min(72rem,calc(100vw-13rem))] lg:max-h-[calc(100vh-3rem)] lg:grid lg:grid-cols-[280px_minmax(0,1fr)] lg:grid-rows-[auto_minmax(0,1fr)_auto] lg:gap-x-12" onClick={(e) => e.stopPropagation()}>
+            <div className="bg-[#151922] border border-[#2A2F3A] rounded-[28px] p-6 md:p-10 max-w-lg w-full relative my-8 lg:my-0 lg:max-w-[min(72rem,calc(100vw-13rem))] lg:max-h-[calc(100vh-3rem)] lg:grid lg:grid-cols-[280px_minmax(0,1fr)] lg:grid-rows-[auto_auto_1fr] lg:gap-x-12" onClick={(e) => e.stopPropagation()}>
               <button aria-label="Κλείσιμο" onClick={closeModal} className="absolute top-5 right-5 bg-[#0B0D12] border border-[#2A2F3A] w-11 h-11 rounded-full flex items-center justify-center hover:bg-[#F43F5E] hover:text-white transition-colors z-20 cursor-pointer">✕</button>
               <button type="button" aria-label={copied ? 'Το link αντιγράφηκε' : 'Κοινοποίηση ταινίας'} title={copied ? 'Το link αντιγράφηκε' : 'Κοινοποίηση'} onClick={shareCurrent}
                 className={`absolute top-5 left-5 lg:left-auto lg:right-[4.5rem] w-11 h-11 rounded-full flex items-center justify-center transition-colors z-20 cursor-pointer border border-[#2A2F3A] ${copied ? 'bg-[#22C55E] text-[#0B0D12]' : 'bg-[#0B0D12] hover:bg-[#FACC15] hover:text-[#0B0D12]'}`}>
@@ -496,7 +496,7 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
 
               <h2 className="text-3xl md:text-4xl font-extrabold mb-6 leading-tight text-center lg:text-left lg:col-start-2 lg:row-start-1 lg:pr-28">{current.title}</h2>
 
-              <div className="flex flex-wrap justify-center gap-2 mb-8 lg:justify-start lg:mb-0 lg:mt-6 lg:col-start-2 lg:row-start-3">
+              <div className="flex flex-wrap justify-center gap-2 mb-8 lg:justify-start lg:mb-0 lg:mt-6 lg:self-start lg:col-start-2 lg:row-start-3">
                 {current.youtubeUrl && (
                   <a href={current.youtubeUrl} target="_blank" rel="noopener noreferrer" className="min-h-11 flex items-center px-5 rounded-2xl border border-[#2A2F3A] font-semibold hover:border-[#FACC15]">Trailer</a>
                 )}
@@ -505,7 +505,7 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
                 )}
               </div>
 
-              <div className="lg:col-start-2 lg:row-start-2 lg:min-h-0 lg:overflow-y-auto lg:pr-4">
+              <div className="lg:col-start-2 lg:row-start-2 lg:max-h-[calc(100vh-20rem)] lg:overflow-y-auto lg:pr-4">
               {modalLoading ? (
                 <div className="py-16 text-center text-[#94A3B8] animate-pulse text-sm font-semibold">Φόρτωση…</div>
               ) : tmdbInfo?.error ? (
