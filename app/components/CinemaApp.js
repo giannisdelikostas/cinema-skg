@@ -49,6 +49,18 @@ let initialSearch = null;
 const readInitialSearch = () => (initialSearch ??= window.location.search);
 const noSearchOnServer = () => '';
 
+// Το "φως του προβολέα" από το εικονίδιο της εφαρμογής.
+function ProjectorBeam({ className }) {
+  return (
+    <svg aria-hidden="true" viewBox="108 62 334 176" className={className}>
+      <polygon points="150,150 440,64 440,236" fill="#FACC15" opacity=".18" />
+      <polygon points="150,150 440,108 440,192" fill="#FACC15" opacity=".32" />
+      <circle cx="150" cy="150" r="40" fill="#FACC15" />
+      <circle cx="150" cy="150" r="15" fill="#0B0D12" />
+    </svg>
+  );
+}
+
 export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
   // Η σελίδα μπορεί να έχει φτιαχτεί πριν από λίγη ώρα (cache). Στον browser
   // ξαναϋπολογίζουμε το "σήμερα", ώστε μετά τα μεσάνυχτα να κρυφτεί η χθεσινή μέρα.
@@ -249,6 +261,29 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
 
   // ---------- Σχέδιο C: "Τοίχος με αφίσες" ----------
   const isToday = selectedDay === today;
+
+  // ---------- Μενού ----------
+  // "Απόψε" = οι σημερινές προβολές (γυρίζει τη μέρα στο σήμερα), "Πρόγραμμα"/"Κινηματογράφοι" = το
+  // πρόγραμμα της μέρας που έχει επιλεγεί, "Προσεχώς" = οι πρεμιέρες. Φωτίζεται αυτό που βλέπει ο χρήστης.
+  const [inComingSoon, setInComingSoon] = useState(false);
+  useEffect(() => {
+    const el = document.getElementById('coming-soon');
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => setInComingSoon(entry.isIntersecting), { rootMargin: '-45% 0px -45% 0px' });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const activeNav = inComingSoon ? 'soon' : isToday ? 'tonight' : 'program';
+  const scrollToId = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const goTonight = (e) => {
+    e.preventDefault();
+    setPickedDay(visibleDays[0]);
+    scrollToId('programma');
+  };
+  const goSection = (id) => (e) => {
+    e.preventDefault();
+    scrollToId(id);
+  };
   const startedSlot = (time) => isToday && nowKey !== null && timeSortKey(time) < nowKey;
 
   // Οι ταινίες της μέρας: όσες έχουν ακόμα προβολή μπροστά πρώτα, όσες τελείωσαν (για σήμερα) στο τέλος.
@@ -293,13 +328,23 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
     <div id="top" className="min-h-screen bg-[#0B0D12] text-[#F1F5F9] pb-28 md:pb-0 selection:bg-[#FACC15] selection:text-[#0B0D12]">
       <header className="sticky top-0 z-40 bg-[#0B0D12]/95 backdrop-blur border-b border-[#1E222C]">
         <div className="max-w-7xl mx-auto px-5 md:px-10 py-3 md:py-4 flex items-center justify-between gap-4">
-          <a href="#top" className="text-lg md:text-2xl font-extrabold tracking-[0.18em] whitespace-nowrap">
-            CINEMA<span className="text-[#FACC15]"> SKG</span>
+          {/* Κανονικό <a>: φορτώνει ξανά την αρχική από την αρχή (σήμερα, όλοι οι κινηματογράφοι, χωρίς ?day=…). */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a href="/" aria-label="Cinema SKG, αρχική σελίδα" className="flex items-center gap-2 md:gap-3 text-lg md:text-2xl font-extrabold tracking-[0.18em] whitespace-nowrap">
+            <ProjectorBeam className="w-9 h-6 md:w-12 md:h-8 shrink-0" />
+            <span>CINEMA<span className="text-[#FACC15]"> SKG</span></span>
           </a>
           <nav aria-label="Κύριο μενού" className="hidden md:flex gap-1 p-1 rounded-full bg-[#151922] border border-[#2A2F3A]">
-            <a href="#apopse" className="min-h-10 flex items-center px-5 rounded-full bg-[#FACC15] text-[#0B0D12] text-sm font-extrabold">Απόψε</a>
-            <a href="#programma" className="min-h-10 flex items-center px-5 rounded-full text-[#CBD5E1] hover:text-white text-sm font-semibold">Πρόγραμμα</a>
-            <a href="#coming-soon" className="min-h-10 flex items-center px-5 rounded-full text-[#CBD5E1] hover:text-white text-sm font-semibold">Προσεχώς</a>
+            {[
+              ['tonight', '#apopse', 'Απόψε', goTonight],
+              ['program', '#programma', 'Πρόγραμμα', goSection('programma')],
+              ['soon', '#coming-soon', 'Προσεχώς', goSection('coming-soon')],
+            ].map(([key, href, label, onClick]) => (
+              <a key={key} href={href} onClick={onClick} aria-current={activeNav === key ? 'true' : undefined}
+                className={`min-h-10 flex items-center px-5 rounded-full text-sm transition-colors ${activeNav === key ? 'bg-[#FACC15] text-[#0B0D12] font-extrabold' : 'text-[#CBD5E1] hover:text-white font-semibold'}`}>
+                {label}
+              </a>
+            ))}
           </nav>
           <DayPicker days={visibleDays} today={today} selectedDay={selectedDay} onSelect={setPickedDay} />
         </div>
@@ -364,15 +409,15 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
 
       <nav aria-label="Κύριο μενού" className="md:hidden fixed left-3 right-3 z-40 grid grid-cols-3 gap-1 p-1.5 rounded-3xl bg-[#151922]/95 backdrop-blur border border-[#2A2F3A]"
         style={{ bottom: 'calc(12px + env(safe-area-inset-bottom))' }}>
-        <a href="#apopse" className="min-h-[52px] rounded-[18px] bg-[#FACC15] text-[#0B0D12] flex flex-col items-center justify-center gap-0.5 text-xs font-extrabold">
+        <a href="#apopse" onClick={goTonight} aria-current={activeNav === 'tonight' ? 'true' : undefined} className={`min-h-[52px] rounded-[18px] flex flex-col items-center justify-center gap-0.5 text-xs transition-colors ${activeNav === 'tonight' ? 'bg-[#FACC15] text-[#0B0D12] font-extrabold' : 'text-[#CBD5E1] font-semibold'}`}>
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M10 9l5 3-5 3z" /></svg>
           Απόψε
         </a>
-        <a href="#programma" className="min-h-[52px] rounded-[18px] text-[#CBD5E1] flex flex-col items-center justify-center gap-0.5 text-xs font-semibold">
+        <a href="#programma" onClick={goSection('programma')} aria-current={activeNav === 'program' ? 'true' : undefined} className={`min-h-[52px] rounded-[18px] flex flex-col items-center justify-center gap-0.5 text-xs transition-colors ${activeNav === 'program' ? 'bg-[#FACC15] text-[#0B0D12] font-extrabold' : 'text-[#CBD5E1] font-semibold'}`}>
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M3 9h18M8 2v4M16 2v4" /></svg>
           Κινηματογράφοι
         </a>
-        <a href="#coming-soon" className="min-h-[52px] rounded-[18px] text-[#CBD5E1] flex flex-col items-center justify-center gap-0.5 text-xs font-semibold">
+        <a href="#coming-soon" onClick={goSection('coming-soon')} aria-current={activeNav === 'soon' ? 'true' : undefined} className={`min-h-[52px] rounded-[18px] flex flex-col items-center justify-center gap-0.5 text-xs transition-colors ${activeNav === 'soon' ? 'bg-[#FACC15] text-[#0B0D12] font-extrabold' : 'text-[#CBD5E1] font-semibold'}`}>
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z" /></svg>
           Προσεχώς
         </a>
