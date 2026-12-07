@@ -408,6 +408,12 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
                   <>
                     <img src={logoFor(current.cinemaId)} alt="" className="w-12 h-12 rounded-full border border-[#2A2F3A] object-cover mb-3" />
                     <p className="text-[#FACC15] font-extrabold tracking-[0.18em] text-xs uppercase mb-2">{nameFor(current.cinemaId)}</p>
+                    {current.free && (
+                      <p className="mb-2 px-3 py-1 rounded-full bg-[#22C55E]/15 text-[#4ADE80] text-xs font-extrabold tracking-wide">
+                        ΔΩΡΕΑΝ ΠΡΟΒΟΛΗ{current.series ? ` · ${current.series}` : ''}
+                      </p>
+                    )}
+                    {current.notes?.[modalDay] && <p className="text-sm font-semibold text-[#CBD5E1] mb-2">{current.notes[modalDay]}</p>}
                     {modalDay && modalDay !== selectedDay && (
                       <p className="text-sm font-semibold text-[#CBD5E1] mb-2">Επόμενη προβολή: {isoToFullDayLabel(modalDay)}</p>
                     )}
@@ -580,7 +586,10 @@ function PosterCard({ movie: m, slots, showCinema, showHalls, isStarted, onOpen 
         )}
         <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/85 to-transparent" />
         {showCinema && (
-          <span className="absolute top-2 left-2 max-w-[calc(100%-16px)] truncate px-2 py-1 rounded-lg bg-[#0B0D12]/80 text-[11px] font-semibold text-white">{m.cinema}</span>
+          <span className={`absolute top-2 left-2 truncate px-2 py-1 rounded-lg bg-[#0B0D12]/80 text-[11px] font-semibold text-white ${m.free ? 'max-w-[calc(100%-88px)]' : 'max-w-[calc(100%-16px)]'}`}>{m.cinema}</span>
+        )}
+        {m.free && (
+          <span className="absolute top-2 right-2 px-2 py-1 rounded-lg bg-[#22C55E] text-[#0B0D12] text-[11px] font-extrabold tracking-wide">ΔΩΡΕΑΝ</span>
         )}
         <span className="absolute left-2 right-2 bottom-2 flex flex-wrap gap-1.5">
           {slots.map((s, i) => (
