@@ -434,10 +434,12 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
           )}
 
           <div className="flex min-h-full items-center justify-center p-4 md:p-6 cursor-default">
-            <div className="bg-[#151922] border border-[#2A2F3A] rounded-[28px] p-6 md:p-10 max-w-lg w-full relative my-8" onClick={(e) => e.stopPropagation()}>
+            {/* Κινητό/tablet: όλα το ένα κάτω από το άλλο. Υπολογιστής (lg): τρεις στήλες, αφίσα | κινηματογράφος & ώρες | στοιχεία,
+                χωρίς κάθετο scroll (μόνο η τρίτη στήλη κυλάει αν η περίληψη είναι πολύ μεγάλη). */}
+            <div className="bg-[#151922] border border-[#2A2F3A] rounded-[28px] p-6 md:p-10 max-w-lg w-full relative my-8 lg:my-0 lg:max-w-[min(72rem,calc(100vw-13rem))] lg:max-h-[calc(100vh-3rem)] lg:grid lg:grid-cols-[260px_minmax(190px,230px)_minmax(0,1fr)] lg:grid-rows-[auto_minmax(0,1fr)_auto] lg:gap-x-10" onClick={(e) => e.stopPropagation()}>
               <button aria-label="Κλείσιμο" onClick={closeModal} className="absolute top-5 right-5 bg-[#0B0D12] border border-[#2A2F3A] w-11 h-11 rounded-full flex items-center justify-center hover:bg-[#F43F5E] hover:text-white transition-colors z-20 cursor-pointer">✕</button>
               <button type="button" aria-label={copied ? 'Το link αντιγράφηκε' : 'Κοινοποίηση ταινίας'} title={copied ? 'Το link αντιγράφηκε' : 'Κοινοποίηση'} onClick={shareCurrent}
-                className={`absolute top-5 left-5 w-11 h-11 rounded-full flex items-center justify-center transition-colors z-20 cursor-pointer border border-[#2A2F3A] ${copied ? 'bg-[#22C55E] text-[#0B0D12]' : 'bg-[#0B0D12] hover:bg-[#FACC15] hover:text-[#0B0D12]'}`}>
+                className={`absolute top-5 left-5 lg:left-auto lg:right-[4.5rem] w-11 h-11 rounded-full flex items-center justify-center transition-colors z-20 cursor-pointer border border-[#2A2F3A] ${copied ? 'bg-[#22C55E] text-[#0B0D12]' : 'bg-[#0B0D12] hover:bg-[#FACC15] hover:text-[#0B0D12]'}`}>
                 {copied ? (
                   <span aria-hidden="true" className="font-bold text-lg">✓</span>
                 ) : (
@@ -448,7 +450,7 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
                 )}
               </button>
 
-              <div className="flex flex-col items-center mb-6 text-center">
+              <div className="flex flex-col items-center mb-6 text-center lg:mb-0 lg:col-start-2 lg:row-start-1 lg:row-span-3 lg:items-start lg:text-left lg:pt-1">
                 {modal.kind === 'now' ? (
                   <>
                     <img src={logoFor(current.cinemaId)} alt="" className="w-12 h-12 rounded-full border border-[#2A2F3A] object-cover mb-3" />
@@ -462,7 +464,7 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
                     {modalDay && modalDay !== selectedDay && (
                       <p className="text-sm font-semibold text-[#CBD5E1] mb-2">Επόμενη προβολή: {isoToFullDayLabel(modalDay)}</p>
                     )}
-                    <div className="flex flex-wrap justify-center gap-2">
+                    <div className="flex flex-wrap justify-center lg:justify-start gap-2">
                       {(current.showtimes[modalDay] || []).map((s, i) => (
                         <span key={`${s.time}-${i}`} className={`px-3 py-1.5 rounded-full text-sm font-extrabold tabular-nums ${modalDay === selectedDay && startedSlot(s.time) ? 'bg-white/10 text-white/50 line-through' : 'bg-[#FACC15] text-[#0B0D12]'}`}>
                           {s.time}{showHalls && s.hall ? ` · ${s.hall.replace('Αίθουσα', 'Αίθ.')}` : ''}
@@ -478,7 +480,7 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
                 )}
               </div>
 
-              <div className="w-full max-w-[240px] mx-auto mb-6 rounded-[20px] overflow-hidden border border-[#2A2F3A] aspect-[2/3] relative bg-[#1E222C]">
+              <div className="w-full max-w-[240px] mx-auto mb-6 rounded-[20px] overflow-hidden border border-[#2A2F3A] aspect-[2/3] relative bg-[#1E222C] lg:max-w-none lg:mx-0 lg:mb-0 lg:col-start-1 lg:row-start-1 lg:row-span-3 lg:self-start">
                 {modal.kind === 'now' && (current.poster || current.image) && (
                   <img src={current.poster || current.image} alt={current.title} className="absolute inset-0 w-full h-full object-cover" />
                 )}
@@ -489,9 +491,9 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
                 )}
               </div>
 
-              <h2 className="text-3xl md:text-4xl font-extrabold mb-6 leading-tight text-center">{current.title}</h2>
+              <h2 className="text-3xl md:text-4xl font-extrabold mb-6 leading-tight text-center lg:text-left lg:col-start-3 lg:row-start-1 lg:pr-28">{current.title}</h2>
 
-              <div className="flex flex-wrap justify-center gap-2 mb-8">
+              <div className="flex flex-wrap justify-center gap-2 mb-8 lg:justify-start lg:mb-0 lg:mt-6 lg:col-start-3 lg:row-start-3">
                 {current.youtubeUrl && (
                   <a href={current.youtubeUrl} target="_blank" rel="noopener noreferrer" className="min-h-11 flex items-center px-5 rounded-2xl border border-[#2A2F3A] font-semibold hover:border-[#FACC15]">Trailer</a>
                 )}
@@ -500,13 +502,14 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
                 )}
               </div>
 
+              <div className="lg:col-start-3 lg:row-start-2 lg:min-h-0 lg:overflow-y-auto lg:pr-4">
               {modalLoading ? (
                 <div className="py-16 text-center text-[#94A3B8] animate-pulse text-sm font-semibold">Φόρτωση…</div>
               ) : tmdbInfo?.error ? (
                 <div className="py-12 text-center text-[#94A3B8] text-sm font-semibold border border-[#2A2F3A] rounded-2xl">Δεν βρέθηκαν πληροφορίες</div>
               ) : tmdbInfo ? (
                 <div className="space-y-6 text-[#CBD5E1]">
-                  <dl className="grid grid-cols-2 gap-y-6 gap-x-4 border-y border-[#2A2F3A] py-6 text-center">
+                  <dl className="grid grid-cols-2 lg:grid-cols-4 gap-y-6 gap-x-4 border-y border-[#2A2F3A] py-6 text-center lg:text-left lg:py-5">
                     <div><dt className="text-[11px] font-bold tracking-[0.15em] uppercase text-[#94A3B8] mb-1">Βαθμολογία</dt><dd className="text-xl font-extrabold text-[#FACC15]">★ {tmdbInfo.rating && tmdbInfo.rating !== '-' ? tmdbInfo.rating : 'TBD'}</dd></div>
                     <div><dt className="text-[11px] font-bold tracking-[0.15em] uppercase text-[#94A3B8] mb-1">Έτος</dt><dd className="text-xl font-bold text-white">{tmdbInfo.year}</dd></div>
                     <div><dt className="text-[11px] font-bold tracking-[0.15em] uppercase text-[#94A3B8] mb-1">Διάρκεια</dt><dd className="text-xl font-bold text-white">{tmdbInfo.runtime}′</dd></div>
@@ -522,6 +525,7 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
                   </div>
                 </div>
               ) : null}
+              </div>
             </div>
           </div>
         </div>
