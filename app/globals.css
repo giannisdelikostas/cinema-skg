@@ -38,3 +38,20 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in { animation: none; }
 }
+
+/* Οθόνη έναρξης: κρυφή στον browser, ορατή μόνο σαν εγκατεστημένη εφαρμογή, και σβήνει μόνη της. */
+.launch-screen {
+  display: none;
+}
+@media (display-mode: standalone) {
+  .launch-screen {
+    display: flex;
+    animation: launch-out 0.45s ease-in 1.6s forwards;
+  }
+}
+@keyframes launch-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}

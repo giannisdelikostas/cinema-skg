@@ -359,7 +359,7 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
 
       <footer className="max-w-7xl mx-auto px-5 md:px-10 py-14 flex flex-col md:flex-row items-center justify-between gap-4 border-t border-[#1E222C] text-sm text-[#94A3B8]">
         <span>© {today.slice(0, 4)} Cinema SKG · Όλη η Θεσσαλονίκη στη μεγάλη οθόνη</span>
-        <a href="https://www.instagram.com/alli.mia.selida.gia.tainies/" target="_blank" rel="noopener noreferrer" className="hover:text-[#FACC15]">alli mia selida gia tainies</a>
+        <span>by <a href="https://www.instagram.com/alli.mia.selida.gia.tainies/" target="_blank" rel="noopener noreferrer" className="text-[#CBD5E1] hover:text-[#FACC15]">alli.mia.selida.gia.tainies</a></span>
       </footer>
 
       <nav aria-label="Κύριο μενού" className="md:hidden fixed left-3 right-3 z-40 grid grid-cols-3 gap-1 p-1.5 rounded-3xl bg-[#151922]/95 backdrop-blur border border-[#2A2F3A]"

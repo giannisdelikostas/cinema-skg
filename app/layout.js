@@ -2,6 +2,7 @@ import { Commissioner } from "next/font/google";
 import "./globals.css";
 import RegisterServiceWorker from "./components/RegisterServiceWorker";
 import InstallPrompt from "./components/InstallPrompt";
+import LaunchScreen from "./components/LaunchScreen";
 
 // Μία γραμματοσειρά, φορτωμένη από το Next (χωρίς @import), με ελληνικούς χαρακτήρες.
 const font = Commissioner({
@@ -33,6 +34,7 @@ export default function RootLayout({ children }) {
         {children}
         <RegisterServiceWorker />
         <InstallPrompt />
+        <LaunchScreen year={new Date().getFullYear()} />
       </body>
     </html>
   );
