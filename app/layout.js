@@ -1,6 +1,7 @@
 import { Commissioner } from "next/font/google";
 import "./globals.css";
 import RegisterServiceWorker from "./components/RegisterServiceWorker";
+import InstallPrompt from "./components/InstallPrompt";
 
 // Μία γραμματοσειρά, φορτωμένη από το Next (χωρίς @import), με ελληνικούς χαρακτήρες.
 const font = Commissioner({
@@ -31,6 +32,7 @@ export default function RootLayout({ children }) {
       <body className="min-h-full flex flex-col">
         {children}
         <RegisterServiceWorker />
+        <InstallPrompt />
       </body>
     </html>
   );

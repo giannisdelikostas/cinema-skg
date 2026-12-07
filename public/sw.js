@@ -3,7 +3,7 @@
 //   δείχνει την τελευταία αποθηκευμένη έκδοση της σελίδας.
 // - Αρχεία του Next (/_next/static), λογότυπα και εικονίδια: από την cache (δεν αλλάζουν).
 // - Τα /api/ και το /admin δεν αποθηκεύονται ποτέ.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const PAGES = `pages-${VERSION}`;
 const STATIC = `static-${VERSION}`;
 
