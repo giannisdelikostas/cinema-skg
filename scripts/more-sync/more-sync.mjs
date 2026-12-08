@@ -46,10 +46,21 @@ function log(...parts) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Ποιες σελίδες να διαβάσουμε: τις λέει το site, ώστε να προστίθενται σινεμά χωρίς αλλαγή εδώ.
+// Αν το site δεν απαντήσει, η τελευταία γνωστή λίστα.
+const FALLBACK_PAGES = [
+  { cinemaId: 'BAKOURA', url: 'https://www.more.com/gr-el/tickets/cinema/kinimatografos-bakoura/' },
+  { cinemaId: 'MAKEDONIKON', url: 'https://www.more.com/gr-el/tickets/cinema/festival/kinimatografos-makedonikon/' },
+  { cinemaId: 'APOLLON', url: 'https://www.more.com/gr-el/tickets/cinemas/therina-cinema/apollon/' },
+];
 async function pagesToRead() {
-  const res = await fetch(`${SITE}/api/more-import`, { signal: AbortSignal.timeout(20000) });
-  if (!res.ok) throw new Error(`Το site απάντησε ${res.status}`);
-  return (await res.json()).pages;
+  try {
+    const res = await fetch(`${SITE}/api/more-import`, { signal: AbortSignal.timeout(20000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return (await res.json()).pages;
+  } catch (error) {
+    log(`Η λίστα σελίδων από το site απέτυχε (${error.message}), χρήση της αποθηκευμένης.`);
+    return FALLBACK_PAGES;
+  }
 }
 
 // Ξεχωριστό προφίλ Chrome μόνο για το script (δεν αγγίζει το δικό σου Chrome).
