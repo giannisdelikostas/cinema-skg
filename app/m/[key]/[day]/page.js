@@ -1,7 +1,8 @@
+import { movieKey } from '@/lib/films';
 import { findShared } from '@/lib/share';
 import RedirectHome from './RedirectHome';
 
-// Link κοινοποίησης μιας προβολής, π.χ. /m/bakoura-rose/2026-12-08.
+// Link κοινοποίησης μιας προβολής, π.χ. /m/bakoura-ovolos/2026-12-09 (μόνο λατινικά, βλ. lib/films.js).
 // Υπάρχει για την προεπισκόπηση στο Viber/Messenger/WhatsApp (τίτλος, αφίσα, ώρες, κινηματογράφος).
 // Ο επισκέπτης μεταφέρεται αμέσως στην αρχική με ανοιχτό το παράθυρο της ταινίας.
 export const revalidate = 3600;
@@ -28,7 +29,7 @@ export default async function SharedScreening({ params }) {
   const { key, day } = await params;
   const shared = await findShared(key, day);
   const target = shared
-    ? `/?${new URLSearchParams({ day: shared.day, cinema: shared.movie.cinemaId.toLowerCase(), movie: decodeURIComponent(key) })}`
+    ? `/?${new URLSearchParams({ day: shared.day, cinema: shared.movie.cinemaId.toLowerCase(), movie: movieKey(shared.movie) })}`
     : '/';
   return (
     <main className="min-h-screen bg-[#0B0D12] text-[#F1F5F9] flex flex-col items-center justify-center gap-6 p-8 text-center">
