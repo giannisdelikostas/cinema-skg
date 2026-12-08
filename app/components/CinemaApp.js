@@ -2,8 +2,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import ComingSoon from './ComingSoon';
 import WeekSlider from './WeekSlider';
-import { CINEMAS } from '@/lib/cinemas';
+import { CINEMAS, cinemaById, formatPhone, mapsUrl, offersOn, telUrl } from '@/lib/cinemas';
 import { athensNowKey, isoToFullDayLabel, isoToShortDate, timeSortKey, todayInAthens } from '@/lib/dates';
+import { filmKey, movieKey, sharePath, slug } from '@/lib/films';
+import { hallInfo, multiHallCinemas } from '@/lib/halls';
 
 const subscribeNoop = () => () => {};
 // Ενημέρωση της "τρέχουσας ώρας" κάθε 30", για να γκριζάρουν οι προβολές που ξεκίνησαν.
@@ -15,9 +17,9 @@ const ALL = 'ALL';
 
 const logoFor = (cinemaId) => CINEMAS.find((c) => c.id === cinemaId)?.logo || '';
 const nameFor = (cinemaId) => CINEMAS.find((c) => c.id === cinemaId)?.name || '';
-// Η ίδια ταινία σε πολλούς κινηματογράφους: ελληνικός τίτλος χωρίς παρένθεση, τόνους και σημεία.
-const filmKey = (title) =>
-  String(title).replace(/\([^)]*\)/g, ' ').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-ZΑ-Ω0-9]+/g, ' ').trim();
+// Στο "Όλοι": οι προβολές του Ολύμπιον που γίνονται όλες στην αίθουσα Παύλος Ζάννας γράφουν "Π. ΖΑΝΝΑΣ".
+const cinemaBadge = (m, slots) =>
+  slots.length && slots.every((s) => hallInfo(s.hall).name === 'Π. Ζάννας') ? 'Π. ΖΑΝΝΑΣ' : m.cinema;
 
 // Οι ταινίες ενός κινηματογράφου (ή όλων) για μια μέρα, ταξινομημένες κατά την πρώτη προβολή.
 const moviesFor = (movies, tab, day) =>
@@ -34,14 +36,9 @@ const moviesFor = (movies, tab, day) =>
 //   /?day=2026-12-07&cinema=bakoura&movie=bakoura-rose
 //   /?soon=avengers-doomsday
 // ώστε όποιος ανοίξει το link να δει την ίδια μέρα, τον ίδιο κινηματογράφο και την ίδια ταινία.
-const slug = (text) =>
-  String(text)
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^\p{L}\p{N}]+/gu, '-')
-    .replace(/^-+|-+$/g, '');
-const movieKey = (m) => `${m.cinemaId.toLowerCase()}-${slug(m.title)}`;
+// Η σειρά "Νέες ταινίες αυτή την εβδομάδα" είναι κρυμμένη προς το παρόν (μένει μόνο το σήμα ΝΕΑ
+// στις αφίσες). Για να ξαναεμφανιστεί: true.
+const SHOW_NEW_THIS_WEEK = false;
 const soonKey = (m) => slug(m.title);
 const URL_PARAMS = ['day', 'cinema', 'movie', 'soon'];
 // Η διεύθυνση όπως ήταν όταν άνοιξε η σελίδα (μετά την αλλάζουμε εμείς).
@@ -61,7 +58,7 @@ function ProjectorBeam({ className }) {
   );
 }
 
-export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
+export default function CinemaApp({ movies, days, todayIso, hotMovies = [], newFilms = [] }) {
   // Η σελίδα μπορεί να έχει φτιαχτεί πριν από λίγη ώρα (cache). Στον browser
   // ξαναϋπολογίζουμε το "σήμερα", ώστε μετά τα μεσάνυχτα να κρυφτεί η χθεσινή μέρα.
   // (Στο πρώτο render χρησιμοποιείται το todayIso του server, για να μην υπάρχει hydration error.)
@@ -102,16 +99,14 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
 
   const filteredMovies = useMemo(() => moviesFor(movies, activeTab, selectedDay), [movies, activeTab, selectedDay]);
 
-  // Δείχνουμε την αίθουσα μόνο όταν ο κινηματογράφος έχει πάνω από μία.
-  const showHalls = useMemo(() => {
-    const halls = new Set(
-      movies
-        .filter((m) => m.cinemaId === activeTab)
-        .flatMap((m) => Object.values(m.showtimes).flat().map((s) => s.hall))
-        .filter(Boolean)
-    );
-    return halls.size > 1;
-  }, [movies, activeTab]);
+  // Δείχνουμε την αίθουσα μόνο στους κινηματογράφους που έχουν πάνω από μία (π.χ. Βακούρα, Ολύμπιον/Π. Ζάννας).
+  // Πάνω στις αφίσες μόνο όταν έχει επιλεγεί ένας κινηματογράφος (στο "Όλοι" δεν χωράει).
+  const multiHall = useMemo(() => multiHallCinemas(movies), [movies]);
+  const showHalls = !isAll && multiHall.has(activeTab);
+
+  // "Νέες ταινίες αυτή την εβδομάδα" (υπολογίζονται στον server, lib/newFilms.js).
+  const newSet = useMemo(() => new Set(newFilms), [newFilms]);
+  const isNew = useCallback((m) => newSet.has(filmKey(m.title)), [newSet]);
 
   // Τρέχουσα ώρα (ανανεώνεται κάθε 30"), για να γκριζάρουν οι προβολές που ξεκίνησαν.
   const nowKey = useSyncExternalStore(subscribeMinute, athensNowKey, () => null);
@@ -245,7 +240,8 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
   const [copied, setCopied] = useState(false);
   const shareCurrent = async () => {
     if (!current) return;
-    const url = window.location.href;
+    // Ταινία που παίζεται: link με δική του προεπισκόπηση (αφίσα, ώρες). Προσεχώς: η τρέχουσα διεύθυνση.
+    const url = modal.kind === 'now' && modalDay ? `${window.location.origin}${sharePath(current, modalDay)}` : window.location.href;
     try {
       if (navigator.share) {
         await navigator.share({ title: `${current.title} · Cinema SKG`, url });
@@ -320,6 +316,21 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
   }, [movies, isAll, activeTab, today, weekEnd]);
   const weekRange = today === weekEnd ? isoToFullDayLabel(today) : `${isoToFullDayLabel(today)} – ${isoToFullDayLabel(weekEnd)}`;
 
+  // Οι νέες ταινίες της εβδομάδας (όλοι οι κινηματογράφοι ή ο επιλεγμένος), μία φορά η καθεμία:
+  // η εγγραφή με την πιο κοντινή επόμενη προβολή.
+  const newMovies = useMemo(() => {
+    const byFilm = new Map();
+    for (const m of movies) {
+      if (!isNew(m) || (!isAll && m.cinemaId !== activeTab)) continue;
+      const next = Object.keys(m.showtimes).filter((d) => d >= today).sort()[0];
+      if (!next) continue;
+      const key = filmKey(m.title);
+      const seen = byFilm.get(key);
+      if (!seen || next < seen.next) byFilm.set(key, { movie: m, next });
+    }
+    return [...byFilm.values()].sort((a, b) => a.next.localeCompare(b.next) || a.movie.title.localeCompare(b.movie.title, 'el')).map((e) => e.movie);
+  }, [movies, isNew, isAll, activeTab, today]);
+
   const cinemasCount = new Set(filteredMovies.map((m) => m.cinemaId)).size;
   const dayWord = isToday ? 'Σήμερα' : isoToFullDayLabel(selectedDay);
   const openFromGrid = (movie) => openModal('now', gridMovies, Math.max(0, gridMovies.findIndex((m) => m.id === movie.id)));
@@ -356,6 +367,8 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
           subheading={weekRange}
           onOpen={(index) => openModal('now', weekMovies, index)} />
 
+        {SHOW_NEW_THIS_WEEK && newMovies.length > 0 && <NewThisWeek movies={newMovies} today={today} onOpen={(index) => openModal('now', newMovies, index)} />}
+
         <section id="programma" aria-label="Κινηματογράφοι" className="scroll-mt-24 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="flex md:hidden gap-3.5 overflow-x-auto no-scrollbar -mx-5 px-5">
             <CinemaCircle label="Όλα" short="ΟΛΑ" active={isAll} onClick={() => setPickedTab(ALL)} />
@@ -382,7 +395,7 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
           <section aria-label="Ταινίες" className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-3 gap-y-5 md:gap-x-5 md:gap-y-8">
             {gridMovies.map((m) => (
               <PosterCard key={m.id} movie={m} slots={m.showtimes[selectedDay]} showCinema={isAll} showHalls={showHalls}
-                isStarted={startedSlot} onOpen={() => openFromGrid(m)} />
+                isNew={isNew(m)} isStarted={startedSlot} onOpen={() => openFromGrid(m)} />
             ))}
           </section>
         ) : (
@@ -469,7 +482,7 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
                     <div className="flex flex-wrap justify-center lg:justify-start gap-2 lg:mt-3 lg:basis-full">
                       {(current.showtimes[modalDay] || []).map((s, i) => (
                         <span key={`${s.time}-${i}`} className={`px-3 py-1.5 rounded-full text-sm font-extrabold tabular-nums ${modalDay === selectedDay && startedSlot(s.time) ? 'bg-white/10 text-white/50 line-through' : 'bg-[#FACC15] text-[#0B0D12]'}`}>
-                          {s.time}{showHalls && s.hall ? ` · ${s.hall.replace('Αίθουσα', 'Αίθ.')}` : ''}
+                          {s.time}{multiHall.has(current.cinemaId) && hallInfo(s.hall).name ? ` · ${hallInfo(s.hall).name}` : ''}{hallInfo(s.hall).dubbed ? ' · Μεταγλ.' : ''}
                         </span>
                       ))}
                     </div>
@@ -496,16 +509,23 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [] }) {
 
               <h2 className="text-3xl md:text-4xl font-extrabold mb-6 leading-tight text-center lg:text-left lg:col-start-2 lg:row-start-1 lg:pr-28">{current.title}</h2>
 
-              <div className="flex flex-wrap justify-center gap-2 mb-8 lg:justify-start lg:mb-0 lg:mt-6 lg:self-start lg:col-start-2 lg:row-start-3">
-                {current.youtubeUrl && (
-                  <a href={current.youtubeUrl} target="_blank" rel="noopener noreferrer" className="min-h-11 flex items-center px-5 rounded-2xl border border-[#2A2F3A] font-semibold hover:border-[#FACC15]">Trailer</a>
-                )}
-                {current.ticketsUrl && (
-                  <a href={current.ticketsUrl} target="_blank" rel="noopener noreferrer" className="min-h-11 flex items-center px-5 rounded-2xl bg-[#FACC15] text-[#0B0D12] font-extrabold hover:bg-[#FDE047]">Εισιτήρια</a>
-                )}
+              <div className="flex flex-col gap-4 mb-8 lg:mb-0 lg:mt-6 lg:self-start lg:col-start-2 lg:row-start-3">
+                <div className="flex flex-wrap justify-center gap-2 lg:justify-start">
+                  {current.youtubeUrl && (
+                    <a href={current.youtubeUrl} target="_blank" rel="noopener noreferrer" className="min-h-11 flex items-center px-5 rounded-2xl border border-[#2A2F3A] font-semibold hover:border-[#FACC15]">Trailer</a>
+                  )}
+                  {modal.kind === 'now' && modalDay && (
+                    <CalendarButton key={`${current.id}-${modalDay}`} movie={current} day={modalDay} runtime={Number(tmdbInfo?.runtime) || null}
+                      isStarted={(t) => modalDay === selectedDay && startedSlot(t)} />
+                  )}
+                  {current.ticketsUrl && (
+                    <a href={current.ticketsUrl} target="_blank" rel="noopener noreferrer" className="min-h-11 flex items-center px-5 rounded-2xl bg-[#FACC15] text-[#0B0D12] font-extrabold hover:bg-[#FDE047]">Εισιτήρια</a>
+                  )}
+                </div>
+                {modal.kind === 'now' && <CinemaInfo key={current.cinemaId} cinema={cinemaById(current.cinemaId)} day={modalDay} today={today} free={current.free} />}
               </div>
 
-              <div className="lg:col-start-2 lg:row-start-2 lg:max-h-[calc(100vh-20rem)] lg:overflow-y-auto lg:pr-4">
+              <div className="lg:col-start-2 lg:row-start-2 lg:max-h-[calc(100vh-27rem)] lg:overflow-y-auto lg:pr-4">
               {modalLoading ? (
                 <div className="py-16 text-center text-[#94A3B8] animate-pulse text-sm font-semibold">Φόρτωση…</div>
               ) : tmdbInfo?.error ? (
@@ -627,7 +647,7 @@ function CinemaPill({ label, logo, active, dim = false, onClick }) {
 }
 
 // Μία ταινία στον "τοίχο": αφίσα με τις ώρες πάνω της, τίτλος από κάτω.
-function PosterCard({ movie: m, slots, showCinema, showHalls, isStarted, onOpen }) {
+function PosterCard({ movie: m, slots, showCinema, showHalls, isNew = false, isStarted, onOpen }) {
   const allStarted = slots.every((s) => isStarted(s.time));
   return (
     <article className={`flex flex-col gap-2 ${allStarted ? 'opacity-50' : ''}`}>
@@ -638,15 +658,17 @@ function PosterCard({ movie: m, slots, showCinema, showHalls, isStarted, onOpen 
         )}
         <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/85 to-transparent" />
         {showCinema && (
-          <span className={`absolute top-2 left-2 truncate px-2 py-1 rounded-lg bg-[#0B0D12]/80 text-[11px] font-semibold text-white ${m.free ? 'max-w-[calc(100%-88px)]' : 'max-w-[calc(100%-16px)]'}`}>{m.cinema}</span>
+          <span className={`absolute top-2 left-2 truncate px-2 py-1 rounded-lg bg-[#0B0D12]/80 text-[11px] font-semibold text-white ${m.free ? 'max-w-[calc(100%-88px)]' : isNew ? 'max-w-[calc(100%-64px)]' : 'max-w-[calc(100%-16px)]'}`}>{cinemaBadge(m, slots)}</span>
         )}
-        {m.free && (
+        {m.free ? (
           <span className="absolute top-2 right-2 px-2 py-1 rounded-lg bg-[#22C55E] text-[#0B0D12] text-[11px] font-extrabold tracking-wide">ΔΩΡΕΑΝ</span>
+        ) : isNew && (
+          <span className="absolute top-2 right-2 px-2 py-1 rounded-lg bg-[#FACC15] text-[#0B0D12] text-[11px] font-extrabold tracking-wide">ΝΕΑ</span>
         )}
         <span className="absolute left-2 right-2 bottom-2 flex flex-wrap gap-1.5">
           {slots.map((s, i) => (
             <span key={`${s.time}-${i}`} className={`px-2 py-1 rounded-full text-[12px] md:text-[13px] font-extrabold tabular-nums ${isStarted(s.time) ? 'bg-white/20 text-white/60 line-through' : 'bg-[#FACC15] text-[#0B0D12]'}`}>
-              {s.time}{showHalls && s.hall ? ` · ${s.hall.replace(/Αίθουσα\s*/, 'Α')}` : ''}
+              {s.time}{showHalls && hallInfo(s.hall).short ? ` · ${hallInfo(s.hall).short}` : ''}
             </span>
           ))}
         </span>
@@ -655,5 +677,115 @@ function PosterCard({ movie: m, slots, showCinema, showHalls, isStarted, onOpen 
         <button type="button" onClick={onOpen} className="text-left hover:text-[#FACC15] cursor-pointer">{m.title}</button>
       </h3>
     </article>
+  );
+}
+
+// "Στο ημερολόγιο": αρχείο .ics για μία προβολή (το φτιάχνει το /api/ics). Με μία ώρα κατεβαίνει αμέσως,
+// με πολλές ώρες ο χρήστης διαλέγει ποια.
+function CalendarButton({ movie, day, runtime, isStarted }) {
+  const [open, setOpen] = useState(false);
+  const slots = (movie.showtimes[day] || []).filter((s) => !isStarted(s.time));
+  const times = [...new Set(slots.map((s) => s.time))];
+  if (!times.length) return null;
+  const href = (time) =>
+    `/api/ics?${new URLSearchParams({ title: movie.title, cinema: movie.cinemaId, day, time, ...(runtime ? { runtime: String(runtime) } : {}) })}`;
+  const icon = (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="4" width="18" height="17" rx="2" /><path d="M3 9h18M8 2v4M16 2v4M12 13v5M9.5 15.5h5" />
+    </svg>
+  );
+  const base = 'min-h-11 flex items-center gap-2 px-4 rounded-2xl border border-[#2A2F3A] font-semibold hover:border-[#FACC15]';
+  if (times.length === 1) {
+    return <a href={href(times[0])} className={base} aria-label={`Προσθήκη της προβολής των ${times[0]} στο ημερολόγιο`}>{icon}Ημερολόγιο</a>;
+  }
+  return (
+    <>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={`${base} cursor-pointer ${open ? 'border-[#FACC15] text-[#FACC15]' : ''}`}>
+        {icon}{open ? 'Ποια ώρα;' : 'Ημερολόγιο'}
+      </button>
+      {open && times.map((t) => (
+        <a key={t} href={href(t)} aria-label={`Προσθήκη της προβολής των ${t} στο ημερολόγιο`}
+          className="min-h-11 flex items-center px-4 rounded-2xl border border-[#FACC15] text-[#FACC15] font-extrabold tabular-nums hover:bg-[#FACC15] hover:text-[#0B0D12]">
+          {t}
+        </a>
+      ))}
+    </>
+  );
+}
+
+// Στοιχεία κινηματογράφου στο παράθυρο ταινίας: διεύθυνση, Οδηγίες, Κλήση, προσφορά της μέρας, τιμές.
+function CinemaInfo({ cinema, day, today, free }) {
+  if (!cinema || (!cinema.address && !cinema.prices)) return null;
+  const maps = mapsUrl(cinema);
+  const tel = telUrl(cinema);
+  const offers = free || !day ? [] : offersOn(cinema, day);
+  const button = 'min-h-10 flex items-center gap-1.5 px-3.5 rounded-xl border border-[#2A2F3A] text-sm font-semibold hover:border-[#FACC15] hover:text-[#FACC15]';
+  return (
+    <div className="rounded-2xl border border-[#2A2F3A] bg-[#0B0D12]/50 p-4 flex flex-col gap-3 text-left">
+      <div className="flex flex-wrap items-center gap-3">
+        {cinema.address && <p className="flex-1 min-w-[11rem] text-sm text-[#CBD5E1] leading-snug">{cinema.address}</p>}
+        <div className="flex gap-2">
+          {maps && (
+            <a href={maps} target="_blank" rel="noopener noreferrer" className={button}>
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
+              Οδηγίες
+            </a>
+          )}
+          {tel && (
+            <a href={tel} className={button} aria-label={`Κλήση στο ${formatPhone(cinema.phone)}`} title={formatPhone(cinema.phone)}>
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z" /></svg>
+              Κλήση
+            </a>
+          )}
+        </div>
+      </div>
+      {offers.length > 0 && (
+        <p className="text-sm font-semibold text-[#FACC15]">
+          {day === today ? 'Ισχύει σήμερα' : `Ισχύει για ${isoToFullDayLabel(day)}`}: {offers.map((o) => `${o.label} · ${o.price}`).join(' / ')}
+        </p>
+      )}
+      {!free && cinema.prices?.length > 0 && (
+        <details className="group text-sm">
+          <summary className="min-h-8 flex items-center gap-1.5 cursor-pointer list-none font-semibold text-[#CBD5E1] hover:text-white [&::-webkit-details-marker]:hidden">
+            Τιμές εισιτηρίων
+            <svg aria-hidden="true" className="transition-transform group-open:rotate-180" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M6 9l6 6 6-6" /></svg>
+          </summary>
+          <ul className="mt-2 flex flex-col gap-1.5">
+            {cinema.prices.map((p) => (
+              <li key={p.label} className="flex justify-between gap-4">
+                <span className="text-[#94A3B8]">{p.label}</span>
+                <span className="font-bold text-white whitespace-nowrap">{p.price}</span>
+              </li>
+            ))}
+          </ul>
+          {cinema.pricesNote && <p className="mt-2 text-xs text-[#94A3B8]">{cinema.pricesNote}</p>}
+        </details>
+      )}
+    </div>
+  );
+}
+
+// "Νέες ταινίες αυτή την εβδομάδα": οριζόντια σειρά με μικρές αφίσες, πατώντας ανοίγει το παράθυρο ταινίας.
+function NewThisWeek({ movies, today, onOpen }) {
+  return (
+    <section aria-labelledby="new-this-week" className="flex flex-col gap-3">
+      <h2 id="new-this-week" className="text-lg md:text-xl font-extrabold">
+        Νέες ταινίες <span className="text-[#FACC15]">αυτή την εβδομάδα</span>
+      </h2>
+      <div className="flex gap-3 md:gap-4 overflow-x-auto no-scrollbar -mx-5 px-5 md:mx-0 md:px-0 pb-1">
+        {movies.map((m, i) => {
+          const next = Object.keys(m.showtimes).filter((d) => d >= today).sort()[0];
+          return (
+            <button key={m.id} type="button" onClick={() => onOpen(i)} className="group flex-shrink-0 w-28 md:w-36 flex flex-col gap-1.5 text-left cursor-pointer">
+              <span className="relative block aspect-[2/3] rounded-xl overflow-hidden bg-[#1E222C] border border-[#1E222C] group-hover:border-[#FACC15] transition-colors">
+                {(m.poster || m.image) && <img src={m.poster || m.image} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />}
+              </span>
+              <span className="text-[13px] md:text-sm font-semibold leading-snug line-clamp-2 group-hover:text-[#FACC15]">{m.title}</span>
+              {next && <span className="text-[11px] text-[#94A3B8]">{next === today ? 'Σήμερα' : isoToFullDayLabel(next)}</span>}
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }
