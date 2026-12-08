@@ -13,7 +13,8 @@ thessalonikiguide και το flix (συνήθως η επόμενη εβδομ�
 ```
 cd C:\Users\giann\cinema-app\scripts\more-sync
 npm install
-copy .env.example .env        (και βάλε το MORE_IMPORT_SECRET)
+powershell -ExecutionPolicy Bypass -File new-secret.ps1
+                              (φτιάχνει .env + μυστικό στο πρόχειρο -> Vercel: MORE_IMPORT_SECRET, Production + Preview)
 node more-sync.mjs --dry      (δοκιμή: μόνο διάβασμα)
 node more-sync.mjs            (διάβασμα + αποστολή)
 powershell -ExecutionPolicy Bypass -File install-task.ps1
