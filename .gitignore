@@ -1,0 +1,7 @@
+node_modules/
+.next/
+.vercel/
+.env
+.env*.local
+scripts/more-sync/.env
+scripts/more-sync/more-sync.log

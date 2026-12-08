@@ -1,0 +1,13 @@
+{
+  "name": "cinema-skg-more-sync",
+  "private": true,
+  "description": "Διαβάζει το πρόγραμμα από το more.com και το στέλνει στο Cinema SKG",
+  "type": "module",
+  "scripts": {
+    "sync": "node more-sync.mjs",
+    "dry": "node more-sync.mjs --dry"
+  },
+  "dependencies": {
+    "playwright": "^1.65.2"
+  }
+}
