@@ -716,7 +716,6 @@ function CinemaInfo({ cinema, day, today, free }) {
   const maps = mapsUrl(cinema);
   const tel = telUrl(cinema);
   const offers = free || !day ? [] : offersOn(cinema, day);
-  const dayName = day === today ? 'Σήμερα' : isoToFullDayLabel(day).split(' ')[0];
   const button = 'min-h-10 flex items-center gap-1.5 px-3.5 rounded-xl border border-[#2A2F3A] text-sm font-semibold hover:border-[#FACC15] hover:text-[#FACC15]';
   return (
     <div className="rounded-2xl border border-[#2A2F3A] bg-[#0B0D12]/50 p-4 flex flex-col gap-3 text-left">
@@ -739,7 +738,7 @@ function CinemaInfo({ cinema, day, today, free }) {
       </div>
       {offers.length > 0 && (
         <p className="text-sm font-semibold text-[#FACC15]">
-          {dayName}: {offers.map((o) => `${o.label} · ${o.price}`).join(' / ')}
+          {day === today ? 'Ισχύει σήμερα' : `Ισχύει για ${isoToFullDayLabel(day)}`}: {offers.map((o) => `${o.label} · ${o.price}`).join(' / ')}
         </p>
       )}
       {!free && cinema.prices?.length > 0 && (
