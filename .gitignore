@@ -43,3 +43,4 @@ next-env.d.ts
 
 # more-sync (scripts/more-sync)
 scripts/more-sync/more-sync.log
+scripts/more-sync/node_modules/
