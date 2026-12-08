@@ -36,6 +36,9 @@ const moviesFor = (movies, tab, day) =>
 //   /?day=2026-12-07&cinema=bakoura&movie=bakoura-rose
 //   /?soon=avengers-doomsday
 // ώστε όποιος ανοίξει το link να δει την ίδια μέρα, τον ίδιο κινηματογράφο και την ίδια ταινία.
+// Η σειρά "Νέες ταινίες αυτή την εβδομάδα" είναι κρυμμένη προς το παρόν (μένει μόνο το σήμα ΝΕΑ
+// στις αφίσες). Για να ξαναεμφανιστεί: true.
+const SHOW_NEW_THIS_WEEK = false;
 const soonKey = (m) => slug(m.title);
 const URL_PARAMS = ['day', 'cinema', 'movie', 'soon'];
 // Η διεύθυνση όπως ήταν όταν άνοιξε η σελίδα (μετά την αλλάζουμε εμείς).
@@ -364,7 +367,7 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [], newF
           subheading={weekRange}
           onOpen={(index) => openModal('now', weekMovies, index)} />
 
-        {newMovies.length > 0 && <NewThisWeek movies={newMovies} today={today} onOpen={(index) => openModal('now', newMovies, index)} />}
+        {SHOW_NEW_THIS_WEEK && newMovies.length > 0 && <NewThisWeek movies={newMovies} today={today} onOpen={(index) => openModal('now', newMovies, index)} />}
 
         <section id="programma" aria-label="Κινηματογράφοι" className="scroll-mt-24 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="flex md:hidden gap-3.5 overflow-x-auto no-scrollbar -mx-5 px-5">
