@@ -288,7 +288,8 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [], newF
     if (!isAll) return gridMovies.map((m) => ({ key: m.id, movies: [m] }));
     const groups = new Map();
     for (const m of gridMovies) {
-      const key = m.free ? m.id : filmKey(m.title);
+      // Ίδια ταινία = ίδιο TMDB id (π.χ. "DUNE" του Village = "Dune: Μέρος Πρώτο" του Cineplexx), αλλιώς ίδιος τίτλος.
+      const key = m.free ? m.id : m.tmdbId ? `tmdb:${m.tmdbId}` : filmKey(m.title);
       if (!groups.has(key)) groups.set(key, { key, movies: [] });
       groups.get(key).movies.push(m);
     }
@@ -387,7 +388,7 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [], newF
           </div>
           <h2 id="apopse" className="scroll-mt-24 text-sm md:text-[15px] font-semibold text-[#94A3B8] md:order-first">
             {filteredMovies.length > 0 ? (
-              <>{dayWord} παίζονται <span className="text-[#F1F5F9]">{filteredMovies.length} {filteredMovies.length === 1 ? 'ταινία' : 'ταινίες'}</span>{isAll && ` σε ${cinemasCount} ${cinemasCount === 1 ? 'κινηματογράφο' : 'κινηματογράφους'}`}</>
+              <>{dayWord} παίζονται <span className="text-[#F1F5F9]">{gridCards.length} {gridCards.length === 1 ? 'ταινία' : 'ταινίες'}</span>{isAll && ` σε ${cinemasCount} ${cinemasCount === 1 ? 'κινηματογράφο' : 'κινηματογράφους'}`}</>
             ) : (
               <>{dayWord}</>
             )}
