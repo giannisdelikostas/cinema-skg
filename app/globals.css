@@ -76,3 +76,9 @@ body {
 .leaflet-container .leaflet-control-attribution a { color: #CBD5E1; }
 .leaflet-bar a { background: #151922; color: #F1F5F9; border-bottom-color: #2A2F3A; }
 .leaflet-bar a:hover { background: #1E222C; }
+
+/* Τίποτα δεν πρέπει να κάνει τη σελίδα να κυλάει στο πλάι στο κινητό ("clip", όχι "hidden": δεν χαλάει το sticky header). */
+html,
+body {
+  overflow-x: clip;
+}

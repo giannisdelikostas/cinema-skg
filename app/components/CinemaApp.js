@@ -608,6 +608,11 @@ function DayPicker({ days, today, selectedDay, onSelect }) {
   })();
   const label = (d) =>
     d === today ? `Σήμερα, ${isoToFullDayLabel(d)}` : d === tomorrow ? `Αύριο, ${isoToFullDayLabel(d)}` : isoToFullDayLabel(d);
+  // Στο κινητό το κουμπί δεν χωράει ολόκληρο το όνομα δίπλα στο λογότυπο: "Σήμερα 9/12", "Αύριο 10/12", "Παρ 11/12".
+  const shortLabel = (d) => {
+    const [weekday, date] = isoToFullDayLabel(d).split(' ');
+    return `${d === today ? 'Σήμερα' : d === tomorrow ? 'Αύριο' : weekday.slice(0, 3)} ${date}`;
+  };
 
   // Κλείνει με κλικ έξω από τη λίστα ή με Escape.
   useEffect(() => {
@@ -632,8 +637,9 @@ function DayPicker({ days, today, selectedDay, onSelect }) {
   return (
     <div ref={box} className="relative">
       <button type="button" aria-haspopup="listbox" aria-expanded={open} aria-label={`Μέρα: ${label(selectedDay)}`} onClick={() => setOpen((o) => !o)}
-        className={`flex items-center gap-2 min-h-11 pl-4 pr-3.5 rounded-full border bg-[#151922] text-sm font-semibold cursor-pointer transition-colors ${open ? 'border-[#FACC15]' : 'border-[#2A2F3A] hover:border-[#FACC15]'}`}>
-        <span className="whitespace-nowrap">{label(selectedDay)}</span>
+        className={`flex items-center gap-2 min-h-11 pl-3.5 sm:pl-4 pr-3 sm:pr-3.5 rounded-full border bg-[#151922] text-sm font-semibold cursor-pointer transition-colors ${open ? 'border-[#FACC15]' : 'border-[#2A2F3A] hover:border-[#FACC15]'}`}>
+        <span className="whitespace-nowrap sm:hidden" aria-hidden="true">{shortLabel(selectedDay)}</span>
+        <span className="whitespace-nowrap hidden sm:inline" aria-hidden="true">{label(selectedDay)}</span>
         <svg aria-hidden="true" className={`transition-transform ${open ? 'rotate-180' : ''}`} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 9l6 6 6-6" /></svg>
       </button>
       {open && (
@@ -788,12 +794,12 @@ function CinemaInfo({ cinema, day, today, free }) {
   const maps = mapsUrl(cinema);
   const tel = telUrl(cinema);
   const offers = free || !day ? [] : offersOn(cinema, day);
-  const button = 'min-h-10 flex items-center gap-1.5 px-3.5 rounded-xl border border-[#2A2F3A] text-sm font-semibold hover:border-[#FACC15] hover:text-[#FACC15]';
+  const button = 'min-h-10 flex items-center gap-1.5 px-3.5 rounded-xl whitespace-nowrap border border-[#2A2F3A] text-sm font-semibold hover:border-[#FACC15] hover:text-[#FACC15]';
   return (
     <div className="rounded-2xl border border-[#2A2F3A] bg-[#0B0D12]/50 p-4 flex flex-col gap-3 text-left">
       <div className="flex flex-wrap items-center gap-3">
         {cinema.address && <p className="flex-1 min-w-[11rem] text-sm text-[#CBD5E1] leading-snug">{cinema.address}</p>}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {maps && (
             <a href={maps} target="_blank" rel="noopener noreferrer" className={button}>
               <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
