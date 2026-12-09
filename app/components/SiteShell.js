@@ -5,7 +5,7 @@ import ProjectorBeam from './ProjectorBeam';
 export default function SiteShell({ children, active }) {
   const link = (href, label, key) => (
     <a href={href} aria-current={active === key ? 'page' : undefined}
-      className={`min-h-10 px-4 flex items-center rounded-full text-sm font-semibold transition-colors ${
+      className={`min-h-10 px-3 sm:px-4 flex items-center rounded-full text-sm font-semibold whitespace-nowrap transition-colors ${
         active === key ? 'bg-[#FACC15] text-[#0B0D12]' : 'text-[#CBD5E1] hover:text-white'
       }`}>
       {label}
@@ -14,10 +14,11 @@ export default function SiteShell({ children, active }) {
   return (
     <div className="min-h-screen bg-[#0B0D12] text-[#F1F5F9]">
       <header className="sticky top-0 z-30 bg-[#0B0D12]/90 backdrop-blur border-b border-[#1E222C]">
-        <div className="max-w-7xl mx-auto px-5 md:px-10 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-5 md:px-10 h-16 flex items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-2.5" aria-label="Cinema SKG, αρχική">
             <ProjectorBeam className="w-9 h-6 md:w-12 md:h-8 shrink-0" />
-            <span className="font-extrabold tracking-[0.18em] text-sm md:text-base">
+            {/* Στο κινητό μόνο το σήμα, για να χωράει το μενού. */}
+            <span className="hidden sm:inline font-extrabold tracking-[0.18em] text-sm md:text-base whitespace-nowrap">
               CINEMA <span className="text-[#FACC15]">SKG</span>
             </span>
           </Link>
