@@ -145,8 +145,8 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [], newF
   }, []);
 
   const openModal = useCallback(
-    (kind, list, index) => {
-      setModal({ kind, list, index });
+    (kind, list, index, groups = null) => {
+      setModal({ kind, list, index, groups });
       loadTmdb(list[index]);
     },
     [loadTmdb]
@@ -183,6 +183,9 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [], newF
   const openComingSoonModal = (list, index) => openModal('soon', list, index);
 
   const current = modal ? modal.list[modal.index] : null;
+  // Οι κινηματογράφοι όπου παίζεται η ταινία του παραθύρου (όταν ανοίχτηκε από κάρτα του "Όλοι").
+  const currentGroup = modal?.groups?.[modal.index] ?? null;
+  const switchCinema = (m) => setModal((prev) => (prev ? { ...prev, list: prev.list.map((x, i) => (i === prev.index ? m : x)) } : prev));
   // Στο παράθυρο ταινίας: οι ώρες της μέρας που βλέπουμε. Αν η ταινία δεν παίζεται εκείνη τη μέρα
   // (π.χ. ανοίχτηκε από τις "Ταινίες της εβδομάδας"), οι ώρες της επόμενης μέρας που παίζεται.
   const modalDay =
@@ -279,6 +282,19 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [], newF
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filteredMovies, selectedDay, isToday, nowKey]);
 
+  // Στο "Όλοι": μία κάρτα ανά ταινία (η ίδια ταινία σε πολλά multiplex = μία κάρτα με όλους τους κινηματογράφους).
+  // Η πρώτη ταινία κάθε ομάδας είναι αυτή με την πιο κοντινή επόμενη προβολή.
+  const gridCards = useMemo(() => {
+    if (!isAll) return gridMovies.map((m) => ({ key: m.id, movies: [m] }));
+    const groups = new Map();
+    for (const m of gridMovies) {
+      const key = m.free ? m.id : filmKey(m.title);
+      if (!groups.has(key)) groups.set(key, { key, movies: [] });
+      groups.get(key).movies.push(m);
+    }
+    return [...groups.values()];
+  }, [gridMovies, isAll]);
+
   // "Ταινίες της εβδομάδας" (υπολογιστής): κινηματογραφική εβδομάδα Πέμπτη–Τετάρτη, από σήμερα
   // μέχρι την Τετάρτη. Την Πέμπτη αλλάζει το πρόγραμμα, οπότε ξεκινά νέα εβδομάδα.
   const weekEnd = useMemo(() => {
@@ -323,7 +339,10 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [], newF
 
   const cinemasCount = new Set(filteredMovies.map((m) => m.cinemaId)).size;
   const dayWord = isToday ? 'Σήμερα' : isoToFullDayLabel(selectedDay);
-  const openFromGrid = (movie) => openModal('now', gridMovies, Math.max(0, gridMovies.findIndex((m) => m.id === movie.id)));
+  const openFromGrid = (card) => {
+    const index = Math.max(0, gridCards.indexOf(card));
+    openModal('now', gridCards.map((c) => c.movies[0]), index, gridCards.map((c) => c.movies));
+  };
 
   return (
     <div id="top" className="min-h-screen bg-[#0B0D12] text-[#F1F5F9] pb-28 md:pb-0 selection:bg-[#FACC15] selection:text-[#0B0D12]">
@@ -383,10 +402,21 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [], newF
 
         {gridMovies.length > 0 ? (
           <section aria-label="Ταινίες" className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-3 gap-y-5 md:gap-x-5 md:gap-y-8">
-            {gridMovies.map((m) => (
-              <PosterCard key={m.id} movie={m} slots={m.showtimes[selectedDay]} showCinema={isAll} showHalls={showHalls}
-                isNew={isNew(m)} isStarted={startedSlot} onOpen={() => openFromGrid(m)} />
-            ))}
+            {gridCards.map((card) => {
+              const m = card.movies[0];
+              const many = card.movies.length > 1;
+              // Πολλοί κινηματογράφοι: όλες οι ώρες μαζί (χωρίς διπλές), με σειρά ώρας.
+              const slots = many
+                ? [...new Map(card.movies.flatMap((x) => x.showtimes[selectedDay]).map((s) => [s.time, s])).values()]
+                    .sort((a, b) => timeSortKey(a.time) - timeSortKey(b.time))
+                : m.showtimes[selectedDay];
+              const title = many ? card.movies.map((x) => x.title).sort((a, b) => Number(b.includes('(')) - Number(a.includes('(')) || b.length - a.length)[0] : m.title;
+              return (
+                <PosterCard key={card.key} movie={{ ...m, title, poster: m.poster || card.movies.find((x) => x.poster)?.poster }} slots={slots}
+                  cinemas={many ? card.movies.map((x) => x.cinemaId) : null} showCinema={isAll} showHalls={showHalls}
+                  isNew={card.movies.some(isNew)} isStarted={startedSlot} onOpen={() => openFromGrid(card)} />
+              );
+            })}
           </section>
         ) : (
           <div className="text-center py-20 md:py-28 rounded-[28px] border border-dashed border-[#2A2F3A] flex flex-col items-center gap-6 px-6">
@@ -461,6 +491,22 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [], newF
                   <>
                     <img src={logoFor(current.cinemaId)} alt="" className="w-12 h-12 rounded-full border border-[#2A2F3A] object-cover mb-3 lg:w-10 lg:h-10 lg:mb-0" />
                     <p className="text-[#FACC15] font-extrabold tracking-[0.18em] text-xs uppercase mb-2 lg:mb-0">{nameFor(current.cinemaId)}</p>
+                    {currentGroup && currentGroup.length > 1 && (
+                      <div className="w-full mb-3 lg:mb-0 lg:mt-3 lg:basis-full">
+                        <p className="text-xs font-semibold text-[#94A3B8] mb-2">Παίζεται σε {currentGroup.length} κινηματογράφους:</p>
+                        <div className="flex flex-wrap justify-center lg:justify-start gap-1.5">
+                          {currentGroup.map((g) => (
+                            <button key={g.id} type="button" onClick={() => switchCinema(g)} aria-pressed={g.id === current.id}
+                              className={`min-h-9 flex items-center gap-1.5 pl-1 pr-3 rounded-full border text-xs font-semibold cursor-pointer transition-colors ${
+                                g.id === current.id ? 'bg-[#FACC15] text-[#0B0D12] border-[#FACC15]' : 'border-[#2A2F3A] text-[#CBD5E1] hover:border-[#FACC15]'
+                              }`}>
+                              <img src={logoFor(g.cinemaId)} alt="" className="w-7 h-7 rounded-full object-cover bg-white" />
+                              {nameFor(g.cinemaId)}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                     {current.free && (
                       <p className="mb-2 lg:mb-0 lg:mt-3 px-3 py-1 rounded-full bg-[#22C55E]/15 text-[#4ADE80] text-xs font-extrabold tracking-wide">
                         ΔΩΡΕΑΝ ΠΡΟΒΟΛΗ{current.series ? ` · ${current.series}` : ''}
@@ -644,7 +690,7 @@ function CinemaPill({ label, logo, active, dim = false, onClick }) {
 // Πόσες ώρες χωράνε πάνω στην αφίσα· οι υπόλοιπες γίνονται "+N" (π.χ. multiplex με 14 προβολές).
 const MAX_CHIPS = 4;
 
-function PosterCard({ movie: m, slots, showCinema, showHalls, isNew = false, isStarted, onOpen }) {
+function PosterCard({ movie: m, slots, cinemas = null, showCinema, showHalls, isNew = false, isStarted, onOpen }) {
   const allStarted = slots.every((s) => isStarted(s.time));
   // Με πολλές προβολές δείχνουμε τις επόμενες (όχι όσες έχουν ήδη ξεκινήσει) και "+N" για τις υπόλοιπες.
   const upcoming = slots.filter((s) => !isStarted(s.time));
@@ -666,7 +712,17 @@ function PosterCard({ movie: m, slots, showCinema, showHalls, isNew = false, isS
           <img src={m.poster || m.image} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
         )}
         <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/85 to-transparent" />
-        {showCinema && (
+        {showCinema && cinemas ? (
+          <span className="absolute top-2 left-2 flex items-center gap-1.5 pl-1 pr-2 py-1 rounded-full bg-[#0B0D12]/80" title={cinemas.map(nameFor).join(', ')}>
+            <span className="flex -space-x-2">
+              {cinemas.slice(0, 3).map((id) => (
+                <img key={id} src={logoFor(id)} alt="" className="w-6 h-6 rounded-full object-cover border-2 border-[#0B0D12] bg-white" />
+              ))}
+            </span>
+            <span className="text-[11px] font-semibold text-white">{cinemas.length} κιν.</span>
+            <span className="sr-only">Παίζεται σε: {cinemas.map(nameFor).join(', ')}</span>
+          </span>
+        ) : showCinema && (
           <span className={`absolute top-2 left-2 truncate px-2 py-1 rounded-lg bg-[#0B0D12]/80 text-[11px] font-semibold text-white ${m.free ? 'max-w-[calc(100%-88px)]' : isNew ? 'max-w-[calc(100%-64px)]' : 'max-w-[calc(100%-16px)]'}`}>{cinemaBadge(m, slots)}</span>
         )}
         {m.free ? (
