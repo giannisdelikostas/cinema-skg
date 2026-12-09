@@ -533,7 +533,7 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [], newF
                 )}
               </div>
 
-              <div className="w-full max-w-[240px] mx-auto mb-6 rounded-[20px] overflow-hidden border border-[#2A2F3A] aspect-[2/3] relative bg-[#1E222C] lg:max-w-none lg:mx-0 lg:mb-0 lg:shrink-0">
+              <div className="w-full max-w-[240px] mx-auto mb-6 rounded-[20px] overflow-hidden border border-[#2A2F3A] aspect-[2/3] relative bg-[#1E222C] lg:mx-0 lg:mb-0 lg:w-auto lg:max-w-full lg:h-0 lg:flex-1 lg:min-h-[240px] lg:max-h-[420px] lg:self-start">
                 {modal.kind === 'now' && (current.poster || current.image) && (
                   <img src={current.poster || current.image} alt={current.title} className="absolute inset-0 w-full h-full object-cover" />
                 )}
