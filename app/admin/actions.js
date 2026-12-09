@@ -1,10 +1,10 @@
 'use server';
 
 import { cookies } from 'next/headers';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { ADMIN_COOKIE, isAdmin, passwordMatches, tokenFor } from '@/lib/adminAuth';
-import { savePick } from '@/lib/hotStore';
+import { PICKS_TAG, savePick } from '@/lib/hotStore';
 import { movieById, posterUrl } from '@/lib/tmdb';
 
 export async function login(_prevState, formData) {
@@ -44,6 +44,7 @@ export async function setPick(key, on, tmdbId = null) {
       match = { ...match, poster: posterUrl(match.posterPath, 'w185') };
     }
     await savePick(key, on, id);
+    revalidateTag(PICKS_TAG, { expire: 0 });
     revalidatePath('/'); // η αρχική σελίδα ενημερώνεται αμέσως
     return { ok: true, match };
   } catch (error) {

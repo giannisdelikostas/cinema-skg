@@ -1,6 +1,6 @@
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { timingSafeEqual } from 'node:crypto';
-import { MORE_PAGES, saveMoreImport } from '@/lib/more';
+import { MORE_PAGES, MORE_TAG, saveMoreImport } from '@/lib/more';
 import { storeConfigured } from '@/lib/hotStore';
 
 // Παραλαβή προγράμματος από το script more-sync (scripts/more-sync) που τρέχει στον υπολογιστή.
@@ -45,6 +45,7 @@ export async function POST(request) {
   const fetchedAt = new Date().toISOString();
   await saveMoreImport(pages, fetchedAt);
   // Η αρχική και το /api/movies ξαναφτιάχνονται με τα νέα δεδομένα στο επόμενο άνοιγμα.
+  revalidateTag(MORE_TAG, { expire: 0 });
   revalidatePath('/');
   revalidatePath('/api/movies');
   return Response.json({ ok: true, saved: pages.map((p) => ({ cinemaId: p.cinemaId, rows: p.rows.length })), fetchedAt });
