@@ -1,6 +1,6 @@
 // Cinema SKG · more-sync
 // Διαβάζει το πρόγραμμα των κινηματογράφων από το more.com με τον Google Chrome του υπολογιστή
-// και το στέλνει στο site (/api/more-import). Τρέχει από το Task Scheduler των Windows (08:00, 18:00).
+// και το στέλνει στο site (/api/more-import). Τρέχει από το Task Scheduler των Windows (17:30, 23:00).
 //
 //   node more-sync.mjs           κανονική εκτέλεση
 //   node more-sync.mjs --dry     μόνο διάβασμα, τυπώνει τι βρήκε, δεν στέλνει τίποτα
@@ -50,6 +50,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const FALLBACK_PAGES = [
   { cinemaId: 'BAKOURA', url: 'https://www.more.com/gr-el/tickets/cinema/kinimatografos-bakoura/' },
   { cinemaId: 'MAKEDONIKON', url: 'https://www.more.com/gr-el/tickets/cinema/festival/kinimatografos-makedonikon/' },
+  { cinemaId: 'OLYMPION', url: 'https://www.more.com/gr-el/venues/filmfestival/' },
+  { cinemaId: 'KOLOSSAION', url: 'https://www.more.com/gr-el/tickets/cinema/kinimatografos-kolossaion/' },
   { cinemaId: 'APOLLON', url: 'https://www.more.com/gr-el/tickets/cinemas/therina-cinema/apollon/' },
 ];
 async function pagesToRead() {
