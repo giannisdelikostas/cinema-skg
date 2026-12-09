@@ -24,7 +24,7 @@ async function filmCounts() {
 
 function Card({ cinema, count }) {
   return (
-    <li>
+    <li className="min-w-0">
       <a href={cinemaPath(cinema)} className="flex items-center gap-4 p-4 rounded-2xl border border-[#1E222C] bg-[#151922]/60 hover:border-[#FACC15] transition-colors">
         <img src={cinema.logo} alt="" className="w-14 h-14 rounded-full object-cover border border-[#2A2F3A]" />
         <div className="min-w-0">
@@ -57,7 +57,7 @@ export default async function CinemasIndex() {
       {groups.map((g) => (
         <section key={g.title} className="mt-10">
           <h2 className="text-xl md:text-2xl font-extrabold mb-4">{g.title}</h2>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {g.list.map((c) => <Card key={c.id} cinema={c} count={counts.get(c.id)} />)}
           </ul>
         </section>
