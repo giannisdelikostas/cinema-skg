@@ -2,10 +2,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import ComingSoon from './ComingSoon';
 import WeekSlider from './WeekSlider';
-import { CINEMAS, cinemaById, formatPhone, mapsUrl, offersOn, telUrl } from '@/lib/cinemas';
+import { CINEMAS, cinemaById, cinemaPath, formatPhone, mapsUrl, offersOn, telUrl } from '@/lib/cinemas';
 import { athensNowKey, isoToFullDayLabel, isoToShortDate, timeSortKey, todayInAthens } from '@/lib/dates';
-import { filmKey, movieKey, sharePath, slug } from '@/lib/films';
+import { filmKey, filmPath, movieKey, sharePath, slug } from '@/lib/films';
 import { hallInfo, multiHallCinemas } from '@/lib/halls';
+import ProjectorBeam from './ProjectorBeam';
 
 const subscribeNoop = () => () => {};
 // Ενημέρωση της "τρέχουσας ώρας" κάθε 30", για να γκριζάρουν οι προβολές που ξεκίνησαν.
@@ -47,17 +48,6 @@ const readInitialSearch = () => (initialSearch ??= window.location.search);
 const noSearchOnServer = () => '';
 
 // Το "φως του προβολέα" από το εικονίδιο της εφαρμογής.
-function ProjectorBeam({ className }) {
-  return (
-    <svg aria-hidden="true" viewBox="108 62 334 176" className={className}>
-      <polygon points="150,150 440,64 440,236" fill="#FACC15" opacity=".18" />
-      <polygon points="150,150 440,108 440,192" fill="#FACC15" opacity=".32" />
-      <circle cx="150" cy="150" r="40" fill="#FACC15" />
-      <circle cx="150" cy="150" r="15" fill="#0B0D12" />
-    </svg>
-  );
-}
-
 export default function CinemaApp({ movies, days, todayIso, hotMovies = [], newFilms = [] }) {
   // Η σελίδα μπορεί να έχει φτιαχτεί πριν από λίγη ώρα (cache). Στον browser
   // ξαναϋπολογίζουμε το "σήμερα", ώστε μετά τα μεσάνυχτα να κρυφτεί η χθεσινή μέρα.
@@ -417,6 +407,7 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [], newF
 
       <footer className="max-w-7xl mx-auto px-5 md:px-10 py-14 flex flex-col md:flex-row items-center justify-between gap-4 border-t border-[#1E222C] text-sm text-[#94A3B8]">
         <span>© {today.slice(0, 4)} Cinema SKG · Όλη η Θεσσαλονίκη στη μεγάλη οθόνη</span>
+        <a href="/kinimatografoi" className="text-[#CBD5E1] hover:text-[#FACC15] font-semibold">Όλοι οι κινηματογράφοι στον χάρτη →</a>
         <span>by <a href="https://www.instagram.com/alli.mia.selida.gia.tainies/" target="_blank" rel="noopener noreferrer" className="text-[#CBD5E1] hover:text-[#FACC15]">alli.mia.selida.gia.tainies</a></span>
       </footer>
 
@@ -482,7 +473,7 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [], newF
                     <div className="flex flex-wrap justify-center lg:justify-start gap-2 lg:mt-3 lg:basis-full">
                       {(current.showtimes[modalDay] || []).map((s, i) => (
                         <span key={`${s.time}-${i}`} className={`px-3 py-1.5 rounded-full text-sm font-extrabold tabular-nums ${modalDay === selectedDay && startedSlot(s.time) ? 'bg-white/10 text-white/50 line-through' : 'bg-[#FACC15] text-[#0B0D12]'}`}>
-                          {s.time}{multiHall.has(current.cinemaId) && hallInfo(s.hall).name ? ` · ${hallInfo(s.hall).name}` : ''}{hallInfo(s.hall).dubbed ? ' · Μεταγλ.' : ''}
+                          {s.time}{multiHall.has(current.cinemaId) && hallInfo(s.hall).name ? ` · ${hallInfo(s.hall).name}` : ''}{hallInfo(s.hall).dubbed ? ' · Μεταγλ.' : hallInfo(s.hall).subtitled ? ' · Υποτ.' : ''}
                         </span>
                       ))}
                     </div>
@@ -520,6 +511,9 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [], newF
                   )}
                   {current.ticketsUrl && (
                     <a href={current.ticketsUrl} target="_blank" rel="noopener noreferrer" className="min-h-11 flex items-center px-5 rounded-2xl bg-[#FACC15] text-[#0B0D12] font-extrabold hover:bg-[#FDE047]">Εισιτήρια</a>
+                  )}
+                  {modal.kind === 'now' && (
+                    <a href={filmPath(current.title)} className="min-h-11 flex items-center px-5 rounded-2xl border border-[#2A2F3A] font-semibold hover:border-[#FACC15]">Όλες οι προβολές</a>
                   )}
                 </div>
                 {modal.kind === 'now' && <CinemaInfo key={current.cinemaId} cinema={cinemaById(current.cinemaId)} day={modalDay} today={today} free={current.free} />}
@@ -647,8 +641,23 @@ function CinemaPill({ label, logo, active, dim = false, onClick }) {
 }
 
 // Μία ταινία στον "τοίχο": αφίσα με τις ώρες πάνω της, τίτλος από κάτω.
+// Πόσες ώρες χωράνε πάνω στην αφίσα· οι υπόλοιπες γίνονται "+N" (π.χ. multiplex με 14 προβολές).
+const MAX_CHIPS = 4;
+
 function PosterCard({ movie: m, slots, showCinema, showHalls, isNew = false, isStarted, onOpen }) {
   const allStarted = slots.every((s) => isStarted(s.time));
+  // Με πολλές προβολές δείχνουμε τις επόμενες (όχι όσες έχουν ήδη ξεκινήσει) και "+N" για τις υπόλοιπες.
+  const upcoming = slots.filter((s) => !isStarted(s.time));
+  let shown = slots;
+  let more = 0;
+  if (slots.length > MAX_CHIPS) {
+    if (!upcoming.length) shown = slots.slice(-2);
+    else if (upcoming.length <= MAX_CHIPS) shown = upcoming;
+    else {
+      shown = upcoming.slice(0, MAX_CHIPS - 1);
+      more = upcoming.length - shown.length;
+    }
+  }
   return (
     <article className={`flex flex-col gap-2 ${allStarted ? 'opacity-50' : ''}`}>
       <button type="button" onClick={onOpen} aria-label={`Πληροφορίες για ${m.title}`}
@@ -666,11 +675,14 @@ function PosterCard({ movie: m, slots, showCinema, showHalls, isNew = false, isS
           <span className="absolute top-2 right-2 px-2 py-1 rounded-lg bg-[#FACC15] text-[#0B0D12] text-[11px] font-extrabold tracking-wide">ΝΕΑ</span>
         )}
         <span className="absolute left-2 right-2 bottom-2 flex flex-wrap gap-1.5">
-          {slots.map((s, i) => (
+          {shown.map((s, i) => (
             <span key={`${s.time}-${i}`} className={`px-2 py-1 rounded-full text-[12px] md:text-[13px] font-extrabold tabular-nums ${isStarted(s.time) ? 'bg-white/20 text-white/60 line-through' : 'bg-[#FACC15] text-[#0B0D12]'}`}>
               {s.time}{showHalls && hallInfo(s.hall).short ? ` · ${hallInfo(s.hall).short}` : ''}
             </span>
           ))}
+          {more > 0 && (
+            <span className="px-2 py-1 rounded-full text-[12px] md:text-[13px] font-extrabold bg-[#0B0D12]/80 text-[#FACC15] border border-[#FACC15]/60">+{more}</span>
+          )}
         </span>
       </button>
       <h3 className="text-[15px] md:text-base font-semibold leading-snug">
@@ -736,6 +748,9 @@ function CinemaInfo({ cinema, day, today, free }) {
               <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z" /></svg>
               Κλήση
             </a>
+          )}
+          {cinema.slug && (
+            <a href={cinemaPath(cinema)} className={button}>Ο κινηματογράφος</a>
           )}
         </div>
       </div>

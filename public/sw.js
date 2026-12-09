@@ -3,7 +3,7 @@
 //   δείχνει την τελευταία αποθηκευμένη έκδοση της σελίδας.
 // - Αρχεία του Next (/_next/static), λογότυπα και εικονίδια: από την cache (δεν αλλάζουν).
 // - Τα /api/ και το /admin δεν αποθηκεύονται ποτέ.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const PAGES = `pages-${VERSION}`;
 const STATIC = `static-${VERSION}`;
 
@@ -32,14 +32,16 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
+          // Όλες οι παραλλαγές της αρχικής (?day=…&movie=…) είναι η ίδια σελίδα: κρατάμε μία, το "/".
+          // Οι σελίδες ταινιών/κινηματογράφων αποθηκεύονται η καθεμία στη δική της διεύθυνση.
           if (response.ok) {
             const copy = response.clone();
-            // Όλες οι παραλλαγές (?day=…&movie=…) είναι η ίδια σελίδα: κρατάμε μία, το "/".
-            caches.open(PAGES).then((cache) => cache.put('/', copy));
+            const key = url.pathname === '/' ? '/' : url.pathname;
+            caches.open(PAGES).then((cache) => cache.put(key, copy));
           }
           return response;
         })
-        .catch(async () => (await caches.match('/')) || Response.error())
+        .catch(async () => (await caches.match(url.pathname === '/' ? '/' : url.pathname)) || (await caches.match('/')) || Response.error())
     );
     return;
   }
