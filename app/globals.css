@@ -55,3 +55,35 @@ body {
     visibility: hidden;
   }
 }
+
+/* ---------- Χάρτης κινηματογράφων (Leaflet) ---------- */
+.cinema-pin { background: none; border: 0; }
+.cinema-pin__ring {
+  display: block; width: 44px; height: 44px; border-radius: 9999px; overflow: hidden;
+  border: 3px solid #FACC15; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55); background: #0B0D12;
+}
+.cinema-pin__ring img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.leaflet-container { font-family: inherit; background: #151922; }
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: #151922; color: #F1F5F9; border: 1px solid #2A2F3A; }
+.leaflet-popup-content { margin: 12px 14px; }
+.leaflet-container a.leaflet-popup-close-button { color: #94A3B8; }
+.cinema-pop { display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.35; }
+.cinema-pop strong { font-size: 14px; letter-spacing: 0.04em; }
+.cinema-pop span { color: #CBD5E1; }
+.cinema-pop__links { display: flex; gap: 12px; margin-top: 6px; }
+.leaflet-container a.cinema-pop__link { color: #FACC15; font-weight: 700; text-decoration: none; }
+.leaflet-container .leaflet-control-attribution { background: rgba(11, 13, 18, 0.75); color: #94A3B8; }
+.leaflet-container .leaflet-control-attribution a { color: #CBD5E1; }
+.leaflet-bar a { background: #151922; color: #F1F5F9; border-bottom-color: #2A2F3A; }
+.leaflet-bar a:hover { background: #1E222C; }
+
+/* Τίποτα δεν πρέπει να κάνει τη σελίδα να κυλάει στο πλάι στο κινητό ("clip", όχι "hidden": δεν χαλάει το sticky header). */
+html,
+body {
+  overflow-x: clip;
+}
+
+/* Σκούροι χάρτες από τα κανονικά (φωτεινά) πλακίδια του OpenStreetMap. */
+.cinema-tiles {
+  filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9) saturate(0.35);
+}
