@@ -111,10 +111,12 @@ async function main() {
   const pages = await pagesToRead();
   log(`Ξεκινά: ${pages.length} σελίδες more.com`);
 
-  let results = await readPages(pages, true);
-  // Αν δεν βγήκε τίποτα από πουθενά, ίσως το more.com μπλοκάρει το "αόρατο" Chrome: δοκιμή με κανονικό παράθυρο.
+  // Το more.com μπλοκάρει το "αόρατο" (headless) Chrome, οπότε ανοίγουμε κανονικό παράθυρο εκτός οθόνης.
+  // Αν αποτύχει τελείως, μία ακόμα προσπάθεια σε λίγο.
+  let results = await readPages(pages, false);
   if (results.every((r) => !r.rows.length && !r.noEvents)) {
-    log('Καμία προβολή με αόρατο Chrome, δοκιμή με κανονικό παράθυρο…');
+    log('Καμία προβολή, νέα προσπάθεια σε 30 δευτερόλεπτα…');
+    await sleep(30000);
     results = await readPages(pages, false);
   }
 
