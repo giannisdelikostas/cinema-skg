@@ -48,7 +48,37 @@ const readInitialSearch = () => (initialSearch ??= window.location.search);
 const noSearchOnServer = () => '';
 
 // Το "φως του προβολέα" από το εικονίδιο της εφαρμογής.
-export default function CinemaApp({ movies, days, todayIso, hotMovies = [], newFilms = [] }) {
+// ---------- Multiplex: κρυμμένα από προεπιλογή ----------
+// Το site εστιάζει στους κινηματογράφους της πόλης· τα multiplex εμφανίζονται με τον διακόπτη "Multiplex"
+// (η επιλογή μένει στη συσκευή) ή όταν ένα link δείχνει σε multiplex.
+const MULTIPLEX = new Set(CINEMAS.filter((c) => c.multiplex).map((c) => c.id));
+const MULTIPLEX_KEY = 'cinemaskg-show-multiplex';
+const MULTIPLEX_EVENT = 'cinemaskg-multiplex';
+const subscribeMultiplex = (cb) => {
+  window.addEventListener('storage', cb);
+  window.addEventListener(MULTIPLEX_EVENT, cb);
+  return () => {
+    window.removeEventListener('storage', cb);
+    window.removeEventListener(MULTIPLEX_EVENT, cb);
+  };
+};
+const readMultiplexPref = () => {
+  try {
+    return localStorage.getItem(MULTIPLEX_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+const saveMultiplexPref = (on) => {
+  try {
+    localStorage.setItem(MULTIPLEX_KEY, on ? '1' : '0');
+  } catch {
+    // ιδιωτική περιήγηση κ.λπ.: απλώς δεν θυμόμαστε την επιλογή
+  }
+  window.dispatchEvent(new Event(MULTIPLEX_EVENT));
+};
+
+export default function CinemaApp({ movies: allMovies, days, todayIso, hotMovies = [], newFilms = [] }) {
   // Η σελίδα μπορεί να έχει φτιαχτεί πριν από λίγη ώρα (cache). Στον browser
   // ξαναϋπολογίζουμε το "σήμερα", ώστε μετά τα μεσάνυχτα να κρυφτεί η χθεσινή μέρα.
   // (Στο πρώτο render χρησιμοποιείται το todayIso του server, για να μην υπάρχει hydration error.)
@@ -61,6 +91,18 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [], newF
 
   // Τι ζητάει η διεύθυνση της σελίδας (link κοινοποίησης). Στον server και στο πρώτο render είναι κενό.
   const search = useSyncExternalStore(subscribeNoop, readInitialSearch, noSearchOnServer);
+  const multiplexPref = useSyncExternalStore(subscribeMultiplex, readMultiplexPref, () => false);
+  const urlWantsMultiplex = useMemo(() => {
+    const cinema = new URLSearchParams(search).get('cinema')?.toLowerCase();
+    const movie = new URLSearchParams(search).get('movie')?.toLowerCase() ?? '';
+    return [...MULTIPLEX].some((id) => id.toLowerCase() === cinema || movie.startsWith(`${id.toLowerCase()}-`));
+  }, [search]);
+  const showMultiplex = multiplexPref || urlWantsMultiplex;
+  // Όλο το υπόλοιπο app δουλεύει με αυτή τη λίστα: χωρίς multiplex όταν ο διακόπτης είναι κλειστός.
+  const movies = useMemo(
+    () => (showMultiplex ? allMovies : allMovies.filter((m) => !MULTIPLEX.has(m.cinemaId))),
+    [allMovies, showMultiplex]
+  );
   const fromUrl = useMemo(() => {
     const params = new URLSearchParams(search);
     const cinemaParam = params.get('cinema')?.toLowerCase();
@@ -84,7 +126,12 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [], newF
   );
   // Το tab "ΟΛΑ" (όλοι οι κινηματογράφοι μαζί) είναι το προεπιλεγμένο.
   const [pickedTab, setPickedTab] = useState(null);
-  const activeTab = pickedTab ?? fromUrl.tab ?? ALL;
+  const wantedTab = pickedTab ?? fromUrl.tab ?? ALL;
+  const activeTab = !showMultiplex && MULTIPLEX.has(wantedTab) ? ALL : wantedTab;
+  const toggleMultiplex = () => {
+    if (showMultiplex && MULTIPLEX.has(activeTab)) setPickedTab(ALL);
+    saveMultiplexPref(!showMultiplex);
+  };
   const isAll = activeTab === ALL;
 
   const filteredMovies = useMemo(() => moviesFor(movies, activeTab, selectedDay), [movies, activeTab, selectedDay]);
@@ -386,6 +433,7 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [], newF
               <CinemaCircle key={c.id} label={c.name} logo={c.logo} active={activeTab === c.id} dim={!hasShowsOn(c.id)} onClick={() => setPickedTab(c.id)} />
             ))}
           </div>
+          <MultiplexSwitch on={showMultiplex} onToggle={toggleMultiplex} className="md:hidden self-start" />
           <h2 id="apopse" className="scroll-mt-24 text-sm md:text-[15px] font-semibold text-[#94A3B8] md:order-first">
             {filteredMovies.length > 0 ? (
               <>{dayWord} παίζονται <span className="text-[#F1F5F9]">{gridCards.length} {gridCards.length === 1 ? 'ταινία' : 'ταινίες'}</span>{isAll && ` σε ${cinemasCount} ${cinemasCount === 1 ? 'κινηματογράφο' : 'κινηματογράφους'}`}</>
@@ -398,6 +446,7 @@ export default function CinemaApp({ movies, days, todayIso, hotMovies = [], newF
             {cinemasWithData.map((c) => (
               <CinemaPill key={c.id} label={c.name} logo={c.logo} active={activeTab === c.id} dim={!hasShowsOn(c.id)} onClick={() => setPickedTab(c.id)} />
             ))}
+            <MultiplexSwitch on={showMultiplex} onToggle={toggleMultiplex} />
           </div>
         </section>
 
@@ -681,6 +730,22 @@ function CinemaCircle({ label, logo, short, active, dim = false, onClick }) {
 }
 
 // Υπολογιστής: "χάπι" με λογότυπο και όνομα.
+// Διακόπτης "Multiplex": προσθέτει/αφαιρεί τα ODEON, Village και Cineplexx από το πρόγραμμα.
+function MultiplexSwitch({ on, onToggle, className = '' }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} onClick={onToggle}
+      title="Εμφάνιση των multiplex (ODEON, Village, Cineplexx)"
+      className={`min-h-10 flex items-center gap-2.5 pl-2 pr-4 rounded-full border text-sm font-semibold cursor-pointer transition-colors ${
+        on ? 'border-[#FACC15] text-[#F1F5F9]' : 'border-dashed border-[#2A2F3A] text-[#94A3B8] hover:border-[#FACC15] hover:text-[#F1F5F9]'
+      } ${className}`}>
+      <span aria-hidden="true" className={`relative w-9 h-5 rounded-full transition-colors ${on ? 'bg-[#FACC15]' : 'bg-[#2A2F3A]'}`}>
+        <span className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-[#0B0D12] transition-transform ${on ? 'translate-x-4' : ''}`} />
+      </span>
+      Multiplex
+    </button>
+  );
+}
+
 function CinemaPill({ label, logo, active, dim = false, onClick }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={active}
