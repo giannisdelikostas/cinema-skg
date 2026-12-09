@@ -17,10 +17,12 @@ export default function CinemaMap({ cinemas, height = 420, zoom = 15, linkToPage
       const points = cinemas.filter((c) => c.lat && c.lng);
       if (!points.length) return;
       map = L.map(box.current, { scrollWheelZoom: false, zoomControl: true, attributionControl: true });
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      // Χάρτες OpenStreetMap: δωρεάν, χωρίς κλειδί (το CARTO ζητάει πλέον API key). Τους κάνουμε σκούρους
+      // με CSS (.cinema-tiles στο globals.css) ώστε να ταιριάζουν με το site.
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
-        subdomains: 'abcd',
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+        className: 'cinema-tiles',
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
       }).addTo(map);
 
       for (const c of points) {
